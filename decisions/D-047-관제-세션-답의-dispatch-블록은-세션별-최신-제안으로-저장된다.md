@@ -1,9 +1,9 @@
 # D-047 관제 세션 답의 dispatch 블록은 세션별 최신 제안으로 저장된다
 
 - 상태: 확정
-- 출처: REQ-07-163 (docs/spec/07-automation-platform.md, worker main f9f52599) · 날짜 2026-11-25
+- 출처: REQ-07-163 (docs/spec/07-automation-platform.md, worker main 69cb0af9) · 날짜 2026-11-25
   - Sam 기록: 2 Sam 결정(G2①, 2026-11-25)으로 추가
 - 동작:
   - 관제 세션의 턴이 정상으로 끝나면(전송 대기열의 다음 메시지를 보내기 전에) 마지막 assistant 메시지의 마지막 ```dispatch 코드 블록을 읽는다. 블록은 JSON 배열 `[{"session_id","todo_ids":[…],"prompt","reason"}]`이고, JSON이 아니거나 배열이 아니거나 비었거나 50개를 넘거나, 어느 항목이든 session_id·prompt가 비었거나 prompt가 4000자를 넘거나 todo_ids에 빈 값이 있으면 블록 전체를 버리고 로그에는 오류와 메시지 크기만 남긴다(원문은 로그·화면에 남기지 않는다). 형식이 맞는 블록에서 없는 세션·위임 세션·관제 세션 자신을 가리키거나 그 세션의 열린 남은 일이 아닌 ID를 담은 항목은 그 항목만 버린다. 남은 항목은 세션마다 최신 제안 하나로 저장되고(이전 제안을 덮음, 블록에 없는 세션의 제안은 그대로), 보드 S2에 붙는다. 저장되면 세션 목록 변경을 알려 화면 보드가 다시 읽게 한다(턴 끝 알림이 저장보다 먼저 갈 수 있어서). 블록이 없는 답이나 관제가 아닌 세션의 블록은 아무것도 바꾸지 않는다. 실패·취소된 턴의 블록은 읽지 않는다. 항목의 `class`는 자동 전송(REQ-07-172)이 쓰고, 관제 블록에서는 저장하지 않는다(관제 제안의 분류는 빈 값)
 - 범위 밖: 제안 자동 전송(REQ-07-172), 제안 지우기
-- 고정 테스트: tests/backend/handlers/fixed_d047_test.go::TestFixed_D047_DispatchBlockValidation
+- 고정 테스트: tests/backend/handlers/fixed_d047_test.go::TestFixed_D047_DispatchBlockStoredOrDropped

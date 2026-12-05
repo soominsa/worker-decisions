@@ -1,6 +1,6 @@
 # worker-decisions — 결정층 초안 (plans/73 I-2·I-3)
 
-Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. 올릴 곳은 **soominsa/worker-decisions**(비공개, judasowelu와 별개 계정)다. 이 초안은 worker main f9f52599 기준이며, worker 기계의 `data/decisions-draft/`에서 만들었다.
+Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. 올릴 곳은 **soominsa/worker-decisions**(비공개, judasowelu와 별개 계정)다. 이 초안은 worker main 69cb0af9 기준이며, worker 기계의 `data/decisions-draft/`에서 만들었다.
 
 ## 구성
 
@@ -8,9 +8,9 @@ Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. �
 |---|---|
 | `decisions/D-0NN-<제목>.md` | 결정 원문 62개. 칸: 상태(확정), 출처(REQ·날짜·Sam 기록), 동작, 범위 밖, 고정 테스트. 고치지 않고 새 결정으로 대체한다(`상태: 대체됨: D-0xx`) |
 | `tests/<worker와 같은 경로>/fixed_d0NN_test.go`, `tests/frontend/src/…/fixed_d0NN.test.js(x)` | 결정마다 고정 테스트 1개. 자기 완결이고(헬퍼는 그 파일 안), 이름은 `TestFixed_D0NN_…` / `it('D-0NN …')` |
-| `manifest.yaml` | 결정 → 테스트 파일·이름·대상 패키지·러너. `entry: internal`은 같은 패키지의 내부 함수를 부르는 테스트라 리팩터 때 깨지기 쉽다(`export`는 export된 진입점만 씀). `basis`는 고정하는 동작, `fix_basis`는 첫 실행 뒤 테스트를 고친 근거 |
+| `manifest.yaml` | 결정 → 테스트 파일·이름·대상 패키지·러너. Go 고정 테스트는 `package <pkg>_test`(외부 테스트)만 실행한다. 겹쳐 실행 스크립트는 다른 패키지를 "진입점 위반"으로 실패시킨다. export 진입점이 아직 없는 결정은 `skip: no-stable-entry`로 표시하고 실행하지 않는다(`entry: internal`, conflicts.md 2절). `basis`는 고정하는 동작, `fix_basis`는 첫 실행 뒤 테스트를 고친 근거다 |
 | `candidates.md` | R-a 키워드 후보(보안·데이터 손실·사람 확인). Sam이 고를 목록이며, 결정 파일로는 만들지 않았다 |
-| `conflicts.md` | 결정과 코드가 이미 어긋난 것(이번에는 0개)과 함께 볼 것 |
+| `conflicts.md` | 결정과 코드가 어긋난 것(0개), 안정 진입점이 없어 건너뛴 결정(8개)과 각각 필요한 진입점 |
 
 대상 결정은 docs/spec에서 `Sam 분류 코드 버그`·`Sam 결정` 기록이 있는 REQ 63개다. 그중 REQ-07-130은 삭제됐으므로 빼서 62개다.
 

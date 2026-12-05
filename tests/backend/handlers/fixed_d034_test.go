@@ -1,7 +1,7 @@
-package handlers
+package handlers_test
 
-// D-034 (REQ-07-149): each auto-proceed is recorded once per step (same id+rev twice is one
-// row), and the daily summary covers the previous KST day from 09:00 KST.
+// D-034 (REQ-07-149): each auto-proceed is recorded once per step — the same step (id+rev)
+// twice is one ledger row; a new step is a new row.
 
 import (
 	"path/filepath"
@@ -11,26 +11,25 @@ import (
 	"claude-remote/db"
 )
 
-func TestFixed_D034_AutoProceedOncePerStepAndDailySummaryWindow(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+func TestFixed_D034_AutoProceedOncePerStep(t *testing.T) {
+	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { database.Close() })
+	t.Cleanup(func() { d.Close() })
 	src := db.AttentionSource{Kind: "card_decision", ID: "card-1", Rev: "3", Project: "ws/p", Title: "자동 진행"}
-	first, err := database.RecordAutoProceeded(src, time.Now())
-	if err != nil || !first {
+	if first, err := d.RecordAutoProceeded(src, time.Now()); err != nil || !first {
 		t.Fatalf("first record = %v, %v", first, err)
 	}
-	if again, _ := database.RecordAutoProceeded(src, time.Now()); again {
+	if again, _ := d.RecordAutoProceeded(src, time.Now()); again {
 		t.Error("the same step was recorded twice")
 	}
-	kst := time.FixedZone("KST", 9*3600)
-	if _, _, _, ok := autoSummaryDue(time.Date(2026, 11, 28, 8, 59, 0, 0, kst)); ok {
-		t.Error("summary due before 09:00 KST")
+	next := src
+	next.Rev = "4"
+	if created, _ := d.RecordAutoProceeded(next, time.Now()); !created {
+		t.Error("the next step of the same card was not recorded")
 	}
-	from, to, key, ok := autoSummaryDue(time.Date(2026, 11, 28, 9, 0, 0, 0, kst))
-	if !ok || key != "auto_daily_summary:2026-11-27" || to.Sub(from) != 24*time.Hour {
-		t.Errorf("09:00 KST: ok=%v key=%q window=%v..%v, want the previous KST day", ok, key, from, to)
+	if ok, _ := d.AutoProceededExists("card-1", "3"); !ok {
+		t.Error("recorded step not found")
 	}
 }

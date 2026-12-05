@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-025 (REQ-07-001): human waits become attention items — a board card's user decision,
 // a plan approval wait, a deploy-held roadmap — while an epic card question the lead
@@ -8,34 +8,37 @@ import (
 	"path/filepath"
 	"testing"
 
+	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/models"
 )
 
 func TestFixed_D025_HumanWaitsBecomeAttentionItems(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { database.Close() })
-	h := NewAttentionHandler(database, nil, nil, nil)
-	h.SetCardNeedsHuman((&ExecPipelineHandler{db: database}).CardNeedsHuman)
+	t.Cleanup(func() { d.Close() })
+	h := handlers.NewAttentionHandler(d, nil, nil, nil)
+	exec := handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, &config.Config{}, nil)
+	h.SetCardNeedsHuman(exec.CardNeedsHuman)
 
-	approval, _ := database.CreateEpic("ws/p", "승인 대기", nil)
-	database.UpdateEpicStatus(approval.ID, "awaiting_approval")
-	running, _ := database.CreateEpic("ws/p", "도는 에픽", nil)
-	database.UpdateEpicStatus(running.ID, "running")
-	lead, _ := database.CreateEpicCard(&models.KanbanCard{ProjectName: "ws/p", Title: "리드 카드", Spec: "s", EpicID: running.ID})
-	database.UpdateKanbanCardStatus(lead.ID, "user_decision", "리드가 답함", "")
-	board, _ := database.CreateKanbanCard("ws/p", "보드 카드", "s", nil, "")
-	database.UpdateKanbanCardStatus(board.ID, "user_decision", "보드", "")
-	hold, _ := database.CreateRoadmap("ws/p", "배포 보류 로드맵", "")
-	database.UpdateRoadmapStatus(hold.ID, "deploy_hold")
+	approval, _ := d.CreateEpic("ws/p", "승인 대기", nil)
+	d.UpdateEpicStatus(approval.ID, "awaiting_approval")
+	running, _ := d.CreateEpic("ws/p", "도는 에픽", nil)
+	d.UpdateEpicStatus(running.ID, "running")
+	lead, _ := d.CreateEpicCard(&models.KanbanCard{ProjectName: "ws/p", Title: "리드 카드", Spec: "s", EpicID: running.ID})
+	d.UpdateKanbanCardStatus(lead.ID, "user_decision", "리드가 답함", "")
+	board, _ := d.CreateKanbanCard("ws/p", "보드 카드", "s", nil, "")
+	d.UpdateKanbanCardStatus(board.ID, "user_decision", "보드", "")
+	hold, _ := d.CreateRoadmap("ws/p", "배포 보류 로드맵", "")
+	d.UpdateRoadmapStatus(hold.ID, "deploy_hold")
 
 	if err := h.Reconcile(); err != nil {
 		t.Fatal(err)
 	}
-	items, _ := database.ListAttention([]string{"open"}, 0)
+	items, _ := d.ListAttention([]string{"open"}, 0)
 	open := map[string]bool{}
 	for _, it := range items {
 		open[it.SourceKind+":"+it.SourceID] = true

@@ -1,75 +1,69 @@
-package handlers
+package handlers_test
 
-// D-007 (REQ-02-037): starting an epic makes one epic branch + worktree and dispatches the
-// plan's jobs as cards that keep the dependency order.
+// D-007 (REQ-02-037): approving an epic starts it with one epic branch + worktree and
+// dispatches the plan's jobs as cards that keep the dependency order.
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 
-	"claude-remote/ai"
+	"claude-remote/activity"
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
 )
 
-type fixedD007Resumer struct{}
-
-func (fixedD007Resumer) ResumeCardWithMessage(*models.KanbanCard, string) error { return nil }
-
-func TestFixed_D007_StartEpicMakesWorktreeAndOrderedCards(t *testing.T) {
+func TestFixed_D007_ApproveMakesWorktreeAndOrderedCards(t *testing.T) {
 	dir := t.TempDir()
-	database, err := db.New(filepath.Join(dir, "test.db"))
+	d, err := db.New(filepath.Join(dir, "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { database.Close() })
-	h := &ExecPipelineHandler{db: database, cfg: &config.Config{},
-		resolver:    workspace.NewResolver([]config.Workspace{{Name: "projects", Path: dir}}),
-		providerMgr: ai.NewProviderManager("claude"), kanban: fixedD007Resumer{}}
+	t.Cleanup(func() { d.Close() })
 	repo := filepath.Join(dir, "repo")
-	if err := os.MkdirAll(repo, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	os.MkdirAll(repo, 0o755)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"commit", "-q", "--allow-empty", "-m", "init"}} {
 		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	epic, err := database.CreateEpic("projects/repo", "direction", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan, _ := json.Marshal(execPlan{Jobs: []execJob{
-		{ID: "A", Title: "Task A", Spec: "spec a"},
-		{ID: "B", Title: "Task B", Spec: "spec b", DependsOn: []string{"A"}},
+	cfg := &config.Config{}
+	resolver := workspace.NewResolver([]config.Workspace{{Name: "projects", Path: dir}})
+	k := handlers.NewKanbanHandler(d, nil, resolver, cfg, nil)
+	h := handlers.NewExecPipelineHandler(d, nil, resolver, k, t.TempDir(), nil, activity.NewLogger(d, nil), cfg, nil)
+
+	epic, _ := d.CreateEpic("projects/repo", "direction", nil)
+	plan, _ := json.Marshal(map[string]any{"jobs": []map[string]any{
+		{"id": "A", "title": "Task A", "spec": "spec a"},
+		{"id": "B", "title": "Task B", "spec": "spec b", "depends_on": []string{"A"}},
 	}})
-	if err := database.SetEpicPlan(epic.ID, string(plan)); err != nil {
-		t.Fatal(err)
+	d.SetEpicPlan(epic.ID, string(plan))
+	d.UpdateEpicStatus(epic.ID, "awaiting_approval")
+
+	rec := httptest.NewRecorder()
+	h.HandleItem(rec, httptest.NewRequest(http.MethodPost, "/api/epics/"+epic.ID+"/approve", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("approve = %d %s", rec.Code, rec.Body)
 	}
-	epic, _ = database.GetEpic(epic.ID)
-	if err := h.startEpic(epic); err != nil {
-		t.Fatalf("startEpic: %v", err)
-	}
-	got, _ := database.GetEpic(epic.ID)
+	got, _ := d.GetEpic(epic.ID)
 	if got.BranchName == "" || got.WorktreePath == "" {
 		t.Fatalf("branch=%q worktree=%q, want both", got.BranchName, got.WorktreePath)
 	}
-	cards, _ := database.GetKanbanCardsByEpic(epic.ID)
-	if len(cards) != 2 {
-		t.Fatalf("cards = %d, want 2", len(cards))
-	}
+	cards, _ := d.GetKanbanCardsByEpic(epic.ID)
 	byTitle := map[string]*models.KanbanCard{}
 	for i := range cards {
 		byTitle[cards[i].Title] = &cards[i]
 	}
 	a, b := byTitle["Task A"], byTitle["Task B"]
-	if a == nil || b == nil || len(b.DependsOn) != 1 || b.DependsOn[0] != a.ID {
-		t.Fatalf("Task B must depend on Task A's card: %+v", cards)
+	if len(cards) != 2 || a == nil || b == nil || len(b.DependsOn) != 1 || b.DependsOn[0] != a.ID {
+		t.Fatalf("want 2 cards with Task B depending on Task A: %+v", cards)
 	}
 }

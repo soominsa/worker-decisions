@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-046 (REQ-07-162): GET /api/control-board answers s1..s4 in one call, keeps titles whole,
 // and puts a sam-owned non-waiting todo in S1, not in the session's S2 row.
@@ -14,6 +14,7 @@ import (
 
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/models"
 )
 
@@ -24,7 +25,7 @@ func TestFixed_D046_BoardSectionsInOneCall(t *testing.T) {
 	}
 	t.Cleanup(func() { d.Close() })
 	control, _ := d.CreateSession("projects/worker", "관제")
-	h := NewControlBoardHandler(d, &ExecPipelineHandler{db: d, cfg: &config.Config{}}, nil, func() string { return control.ID }, time.UTC, nil)
+	h := handlers.NewControlBoardHandler(d, handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, &config.Config{}, nil), nil, func() string { return control.ID }, time.UTC, nil)
 	long := "아주 긴 세션 제목 — " + strings.Repeat("관제 보드는 제목을 줄이지 않는다 ", 8)
 	s, _ := d.CreateSession("projects/p", long)
 	if err := d.SetSessionWorkState(s.ID, "active", time.Now()); err != nil {
@@ -45,9 +46,23 @@ func TestFixed_D046_BoardSectionsInOneCall(t *testing.T) {
 			t.Errorf("section %s missing", k)
 		}
 	}
-	var b controlBoard
+	var b struct {
+		S1 []struct {
+			Kind   string `json:"kind"`
+			TodoID string `json:"todo_id"`
+		} `json:"s1"`
+		S2 []struct {
+			SessionID string        `json:"session_id"`
+			Title     string        `json:"title"`
+			Todos     []models.Todo `json:"todos"`
+		} `json:"s2"`
+	}
 	json.Unmarshal(rec.Body.Bytes(), &b)
-	var row *boardSession
+	var row *struct {
+		SessionID string        `json:"session_id"`
+		Title     string        `json:"title"`
+		Todos     []models.Todo `json:"todos"`
+	}
 	for i := range b.S2 {
 		if b.S2[i].SessionID == s.ID {
 			row = &b.S2[i]

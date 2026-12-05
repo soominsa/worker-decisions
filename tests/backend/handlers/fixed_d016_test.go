@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-016 (REQ-03-040): a dead-stalled epic that others depend on (not skippable) is not put
 // away as deferred; it is escalated to the human. A skippable one is deferred.
@@ -9,6 +9,7 @@ import (
 
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
 )
@@ -40,12 +41,12 @@ func TestFixed_D016_UnskippableDeadStallEscalates(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			rh := NewRoadmapHandler(database, workspace.NewResolver([]config.Workspace{{Name: "test", Path: t.TempDir()}}),
+			rh := handlers.NewRoadmapHandler(database, workspace.NewResolver([]config.Workspace{{Name: "test", Path: t.TempDir()}}),
 				func(string, string) (*models.Epic, error) { return nil, nil }, func(string) error { return nil }, func(string, string) {})
 			escalated := 0
 			rh.SetDeadStallWatchdog(func(e *models.Epic) (bool, string) { return e.ID == epic.ID, "{}" },
 				func(e *models.Epic) { escalated++ })
-			rh.watchOrphanedRunningEpics()
+			rh.Advance() // the watcher tick: dead-stall check of orphaned running epics first
 			got, _ := database.GetEpic(epic.ID)
 			if (escalated == 1) != c.wantEscalate || got.Status != c.wantStatus {
 				t.Errorf("escalated=%d status=%q, want escalate=%v status=%q", escalated, got.Status, c.wantEscalate, c.wantStatus)

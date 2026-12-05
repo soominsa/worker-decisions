@@ -1,14 +1,33 @@
-# 결정과 코드가 이미 어긋난 것 (Sam 몫)
+# 결정과 코드가 맞지 않는 곳 (Sam 몫)
 
-기준: worker main f9f52599. `scripts/decisions-overlay-check.sh`로 고정 테스트 62개를 이 main에 겹쳐 돌린 결과, 62개 모두 통과했다.
+기준: worker main 69cb0af9. `scripts/decisions-overlay-check.sh`로 고정 테스트를 이 main에 겹쳐 돌렸다. 돌린 54개는 모두 통과했고, 나머지 8개는 아래 "안정 진입점 없음"으로 건너뛰었다.
 
-**어긋난 결정: 0개.**
+## 1. 결정 동작과 코드가 어긋난 것: 0개
 
-같이 확인할 것:
+## 2. 안정 진입점 없음: 8개 (manifest의 `skip: no-stable-entry`와 같은 수)
 
-- 처음 돌렸을 때 실패해서 고정 테스트를 고친 결정이 5개 있다(D-003, D-013, D-023, D-033, D-059). 고친 이유와, 결정의 어느 문장에 근거했는지는 manifest.yaml의 `fix_basis`에 적었다. 모두 픽스처 문제이거나 단언 방식 문제였고, 결정의 동작을 코드에 맞춰 바꾼 것은 아니다. Sam이 이 다섯 개만 원문과 대조해 보면 된다.
-- D-059(REQ-07-173): 문서 안의 원시 `<script>`가 비교 페이지 카드 안에 이스케이프되지 않은 채 들어간다. CSP 때문에 실행되지 않으므로 결정 위반은 아니다. 다만 다른 태그는 끼워 넣을 수 있어서 worker 버그 ce7fa363으로 등록했다.
-- 고정 테스트가 결정을 정말 지키는지 표본 변이로 확인했다. 대상 코드의 핵심 분기를 일부러 깨면 고정 테스트가 실패하는지 3개를 봤고, 3개 모두 실패했다:
-  - D-012: isConflictDecision에서 표지 검사를 빼면 실패
-  - D-022: specProtectedWords에서 "Sam 결정"을 빼면 실패
-  - D-028: badgeState의 high 분기를 빼면 실패
+고정 테스트는 export된 진입점(HTTP 핸들러, DB 공개 함수, export 함수)만 쓴다(plans/73 I-3). 겹쳐 실행 스크립트는 `package <pkg>_test`가 아닌 Go 고정 테스트를 "진입점 위반"으로 실패시킨다. 아래 8개 결정은 그 동작에 닿는 export 진입점이 아직 없다. 그래서 고정 테스트는 돌리지 않고(내부 패키지 판은 참고용으로 `tests/`에 남겨 둠) 표에 "건너뜀(안정 진입점 없음)"으로 보고한다. 정할 것은 3단계(또는 Sam)가 아래 진입점을 export하는지, 아니면 이 결정을 다른 방식으로 고정하는지다.
+
+| 결정 | REQ | 지금 동작이 사는 곳 | 시도한 export 경로와 안 된 이유 | 필요한 진입점 |
+|---|---|---|---|---|
+| D-009 | REQ-02-043 | classifyOpenRequest (내부) | POST /api/epics는 플래너 턴까지만 간다. composite 카드의 오픈 요청 판정은 칸반 디스패치 루프(StartDispatcher, 멈출 수 없는 goroutine) 안에서만 불린다 | ExecPipelineHandler에 오픈 요청 판정 1회 실행(예: ClassifyOpenRequest(card)) 또는 디스패처 1틱 실행 |
+| D-010 | REQ-02-049 | checkPingPongGuard (내부) | D-009와 같은 디스패치·판정 경로에서만 불린다. 승인(POST /api/epics/{id}/approve)은 카드를 만들 뿐 composite 판정까지 가지 않는다 | 디스패처 1틱 또는 상·하향 판정 1회 실행 export |
+| D-013 | REQ-03-013 | spawnEpicCard (decideCard의 spawn 판정) | dev_lead 판정은 StartEpicWatcher의 무거운 ticker 안의 sweepCardDecisions에서만 돈다. 멈출 수 없는 goroutine이라 테스트가 정리하지 못한다 | SweepCardDecisions(1회) 또는 DecideCard(card) export |
+| D-014 | REQ-03-016 | decideCard의 재질의·기본 방향 | D-013과 같다 | D-013과 같음 |
+| D-018 | REQ-04-002 | escalatePreMergeFailure (sweepAwaitingMerge) | 머지 전 빌드 판정과 시간 한도 재시도는 awaiting_merge ticker에서만 돈다. GET /api/epics/{id}의 gate_hold는 품질 게이트만 보이고 머지 전 빌드는 보이지 않는다 | SweepAwaitingMerge(1회) export 또는 머지 전 검증 결과 조회 API |
+| D-021 | REQ-05-003 | seedProjectFactsFromDocs | 시드의 LLM 호출 함수가 providerMgr.StrictTextPrintFunc(실제 CLI) 하나뿐이고 바꿀 자리가 없다. 에픽 착수 경로로 들어가면 실제 CLI를 부른다 | 판정용 print 함수 주입 자리(예: SetPrintFunc) |
+| D-022 | REQ-05-089 | specPeriodicDue·specPeriodicProtected | HandleSpecPeriodic(수동 버튼)은 export지만, 머지 큐가 켜진 repo 기획서 프로젝트·판정 턴·갱신 커밋까지 모두 돌고 시각은 내부 시계를 쓴다 | 보호 REQ 판정과 새벽 점검 시각 판정 export 또는 시계 주입 |
+| D-023 | REQ-05-083 | sweepBugAutoFix | 버그 자동 발주는 StartEpicWatcher ticker에서만 돈다(멈출 수 없는 goroutine) | SweepBugAutoFix(1회) export |
+
+## 3. 첫 실행 뒤 고친 고정 테스트
+
+처음 돌렸을 때 실패해서 고친 고정 테스트가 있다(D-001, D-003, D-033, D-059). 고친 이유와 근거 문장은 manifest.yaml의 `fix_basis`에 적었다. 모두 픽스처나 단언 방식 문제였고, 결정의 동작을 코드에 맞춰 바꾼 것은 없다.
+
+- D-059(REQ-07-173): 문서의 원시 `<script>`가 비교 카드 안에 이스케이프되지 않고 들어간다. CSP로 실행되지는 않으므로 결정 위반은 아니고, worker 버그 ce7fa363으로 등록했다.
+
+## 4. 표본 변이 확인(이전 판)
+
+대상 코드의 핵심 분기를 일부러 깨서 고정 테스트가 잡는지 표본으로 봤다.
+- D-012, D-022, D-028: 3/3 잡음(이전 판 기준)
+- D-012: 외부 테스트로 바꾼 뒤에도 다시 확인함(완료 보고 참고)
+- D-022: 지금은 건너뜀

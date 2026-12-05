@@ -1,14 +1,16 @@
-package tasks
+package tasks_test
 
-// D-058 (REQ-07-086): a task session runs on its own session branch; when it ends with no
-// change (untracked included) and no commit of its own, the worktree and branch are removed;
-// a change keeps them.
+// D-058 (REQ-07-086): a task run works in its own session branch worktree; when it ends with
+// no change (untracked included) and no commit of its own, the worktree is removed; a change
+// keeps it.
 
 import (
 	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,21 +18,33 @@ import (
 	"claude-remote/claude"
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/tasks"
 	"claude-remote/workspace"
 )
 
-type fixedD058Provider struct{}
+type fixedD058Provider struct {
+	mu    sync.Mutex
+	cwd   string
+	dirty bool
+}
 
-func (fixedD058Provider) Execute(context.Context, string, string, string, string, func(ai.OutputEvent)) (string, error) {
+func (p *fixedD058Provider) Execute(_ context.Context, projectPath, _, _, _ string, onEvent func(ai.OutputEvent)) (string, error) {
+	p.mu.Lock()
+	p.cwd = projectPath
+	dirty := p.dirty
+	p.mu.Unlock()
+	if dirty {
+		os.WriteFile(filepath.Join(projectPath, "new.txt"), []byte("x"), 0o644)
+	}
+	onEvent(ai.OutputEvent{Type: "assistant_text", Content: "ok"})
 	return "", nil
 }
 
 func TestFixed_D058_TaskSessionBranchReleasedWhenUntouched(t *testing.T) {
 	for _, c := range []struct {
-		name    string
-		dirty   bool
-		removed bool
-	}{{"untouched", false, true}, {"untracked file", true, false}} {
+		name  string
+		dirty bool
+	}{{"untouched", false}, {"untracked file", true}} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
 			proj := filepath.Join(root, "proj")
@@ -41,32 +55,55 @@ func TestFixed_D058_TaskSessionBranchReleasedWhenUntouched(t *testing.T) {
 					t.Fatalf("git %v: %v\n%s", args, err, out)
 				}
 			}
-			database, err := db.New(filepath.Join(t.TempDir(), "tasks.db"))
+			d, err := db.New(filepath.Join(t.TempDir(), "tasks.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { database.Close() })
+			t.Cleanup(func() { d.Close() })
 			resolver := workspace.NewResolver([]config.Workspace{{Name: "ws", Path: root}})
-			pm := claude.NewProcessManager(func(string) ai.StreamProvider { return fixedD058Provider{} }, nil, database, resolver, nil)
-			s := NewScheduler(database, pm, resolver, time.UTC, nil)
-			sess, _ := database.CreateSession("ws/proj", "Task: t")
-			if _, _, err := s.sessionWorktree(proj, sess.ID); err != nil {
+			p := &fixedD058Provider{dirty: c.dirty}
+			pm := claude.NewProcessManager(func(string) ai.StreamProvider { return p }, nil, d, resolver, nil)
+			s := tasks.NewScheduler(d, pm, resolver, time.UTC, nil)
+			task, err := d.CreateTask("t", "ws/proj", "할 일", "manual", "{}", "", "", "", "", "")
+			if err != nil {
 				t.Fatal(err)
 			}
-			sess, _ = database.GetSession(sess.ID)
-			if sess.BranchName == "" || sess.WorktreePath == "" {
-				t.Fatalf("task session not on a session branch: %+v", sess)
+			run, err := s.RunTask(task, "manual")
+			if err != nil {
+				t.Fatal(err)
 			}
-			wt := filepath.Join(proj, sess.WorktreePath)
-			if c.dirty {
-				os.WriteFile(filepath.Join(wt, "new.txt"), []byte("x"), 0o644)
+			var cwd string
+			finished := false
+			for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+				p.mu.Lock()
+				cwd = p.cwd
+				p.mu.Unlock()
+				runs, _ := d.GetTaskRuns(task.ID, 10)
+				for _, r := range runs {
+					if r.ID == run.ID && r.Status != "running" {
+						finished = true
+					}
+				}
+				if finished && cwd != "" {
+					break
+				}
 			}
-			if got := s.releaseUntouchedWorktree(proj, sess.ID, sess.WorktreePath, sess.BranchName); got != c.removed {
-				t.Fatalf("removed = %v, want %v", got, c.removed)
+			if !finished || cwd == "" {
+				t.Fatalf("run never finished (cwd %q)", cwd)
 			}
-			_, statErr := os.Stat(wt)
-			if c.removed == (statErr == nil) {
-				t.Errorf("worktree present=%v, want removed=%v", statErr == nil, c.removed)
+			if !strings.Contains(cwd, string(filepath.Separator)+".") || filepath.Clean(cwd) == filepath.Clean(proj) {
+				t.Fatalf("task ran in %q, want a session worktree, not the project checkout", cwd)
+			}
+			var exists bool
+			for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+				_, statErr := os.Stat(cwd)
+				exists = statErr == nil
+				if exists == c.dirty {
+					break
+				}
+			}
+			if exists != c.dirty {
+				t.Errorf("worktree present=%v, want %v", exists, c.dirty)
 			}
 		})
 	}

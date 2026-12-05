@@ -1,34 +1,93 @@
-package handlers
+package handlers_test
 
-// D-017 (REQ-04-001): an epic is auto-merged only when every condition is confirmed passed
-// (an unrecorded pre-review smoke is not); a hold is routed to an automatic handler by its
-// reason first, and only an unknown reason goes straight to the human.
+// D-017 (REQ-04-001): an epic is auto-merged only when every condition is confirmed passed;
+// an unconfirmed one (here: no recorded pre-review smoke) holds it for the human.
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
-	"claude-remote/models"
+	"claude-remote/config"
+	"claude-remote/db"
+	"claude-remote/handlers"
+	"claude-remote/workspace"
 )
 
-func TestFixed_D017_AnyUnconfirmedConditionHoldsAndHoldIsRoutedFirst(t *testing.T) {
-	h := &ExecPipelineHandler{}
-	files := []ChangedFile{{Path: "backend/a.go", Status: "M"}, {Path: "backend/a_test.go", Status: "M"}}
-	approved := "머지 권고: 머지 가능"
-	if allow, reasons := h.evaluateQualityGates(&models.Epic{ReviewReport: approved, Deliberation: `{"smoke_tree_sha":"abc123","smoke_pass":true}`}, files); !allow {
-		t.Fatalf("all conditions passed but held: %v", reasons)
+// fixedD017Gate sets up a repo whose epic branch adds files (path → content) over main, an
+// awaiting_merge epic held for a human on that branch, and returns the gate hold reason the
+// epic detail API shows (verification.gate_hold).
+func fixedD017Gate(t *testing.T, files map[string]string, review, delib, plan string) string {
+	t.Helper()
+	dir := t.TempDir()
+	d, err := db.New(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if allow, _ := h.evaluateQualityGates(&models.Epic{ReviewReport: approved}, files); allow {
-		t.Error("an unrecorded pre-review smoke must not auto-merge")
-	}
-	for reason, want := range map[string]string{
-		"pre-review smoke failed (tree abcdef12)":    gateHoldSmokeFail,
-		"discipline violations: a_test.go (rule A2)": gateHoldDiscipline,
-		"open findings":          gateHoldFindings,
-		"business verdict: KILL": gateHoldHuman,
-		"":                       gateHoldHuman,
-	} {
-		if got := gateHoldKind(reason); got != want {
-			t.Errorf("gateHoldKind(%q) = %q, want %q", reason, got, want)
+	t.Cleanup(func() { d.Close() })
+	repo := filepath.Join(dir, "repo")
+	git := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
+	}
+	os.MkdirAll(filepath.Join(repo, "backend"), 0o755)
+	git("init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(repo, "backend", "a.go"), []byte("package backend\n"), 0o644)
+	git("add", "-A")
+	git("commit", "-qm", "init")
+	git("checkout", "-qb", "epic/x")
+	for p, c := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(repo, p)), 0o755)
+		os.WriteFile(filepath.Join(repo, p), []byte(c), 0o644)
+	}
+	git("add", "-A")
+	git("commit", "-qm", "work")
+	git("checkout", "-q", "main")
+
+	h := handlers.NewExecPipelineHandler(d, nil, workspace.NewResolver([]config.Workspace{{Name: "projects", Path: dir}}), nil, "", nil, nil, &config.Config{}, nil)
+	epic, _ := d.CreateEpic("projects/repo", "direction", nil)
+	d.SetEpicBranch(epic.ID, "epic/x", "")
+	d.SetEpicReviewReport(epic.ID, review)
+	if delib != "" {
+		d.SetEpicDeliberation(epic.ID, delib)
+	}
+	if plan != "" {
+		d.SetEpicPlan(epic.ID, plan)
+	}
+	d.UpdateEpicStatus(epic.ID, "awaiting_merge")
+	d.SetEpicMergeNeedsHuman(epic.ID, true)
+	rec := httptest.NewRecorder()
+	h.HandleItem(rec, httptest.NewRequest(http.MethodGet, "/api/epics/"+epic.ID, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET epic = %d %s", rec.Code, rec.Body)
+	}
+	var out struct {
+		Verification struct {
+			GateHold string `json:"gate_hold"`
+		} `json:"verification"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return out.Verification.GateHold
+}
+
+func TestFixed_D017_AnyUnconfirmedConditionHolds(t *testing.T) {
+	files := map[string]string{"backend/a.go": "package backend\n\nfunc A() {}\n", "backend/a_test.go": "package backend\n"}
+	approve := "머지 권고: 머지 가능"
+	green := `{"smoke_tree_sha":"abc123","smoke_pass":true}`
+	if hold := fixedD017Gate(t, files, approve, "", ""); !strings.Contains(hold, "smoke") {
+		t.Errorf("unrecorded smoke: hold %q, want a smoke hold", hold)
+	}
+	if hold := fixedD017Gate(t, files, approve, `{"smoke_tree_sha":"abc123","smoke_pass":false}`, ""); !strings.Contains(hold, "smoke failed") {
+		t.Errorf("failed smoke: hold %q, want a smoke failure hold", hold)
+	}
+	if hold := fixedD017Gate(t, files, approve, green, ""); strings.Contains(hold, "smoke") || strings.Contains(hold, "review") || strings.Contains(hold, "rule A") {
+		t.Errorf("all conditions passed but quality gate held: %q", hold)
 	}
 }

@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-026 (REQ-07-007): dismissing an attention item closes only the item; the source epic
 // keeps its status.
@@ -11,19 +11,20 @@ import (
 	"testing"
 
 	"claude-remote/db"
+	"claude-remote/handlers"
 )
 
 func TestFixed_D026_DismissLeavesSourceUnchanged(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { database.Close() })
-	h := NewAttentionHandler(database, nil, nil, nil)
-	epic, _ := database.CreateEpic("ws/p", "e", nil)
-	database.UpdateEpicStatus(epic.ID, "awaiting_approval")
+	t.Cleanup(func() { d.Close() })
+	h := handlers.NewAttentionHandler(d, nil, nil, nil)
+	epic, _ := d.CreateEpic("ws/p", "e", nil)
+	d.UpdateEpicStatus(epic.ID, "awaiting_approval")
 	h.Reconcile()
-	items, _ := database.ListAttention(nil, 0)
+	items, _ := d.ListAttention(nil, 0)
 	if len(items) != 1 {
 		t.Fatalf("items = %d, want 1", len(items))
 	}
@@ -32,10 +33,10 @@ func TestFixed_D026_DismissLeavesSourceUnchanged(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("dismiss: %d %s", rr.Code, rr.Body.String())
 	}
-	if it, _ := database.GetAttention(items[0].ID); it.State != "dismissed" {
+	if it, _ := d.GetAttention(items[0].ID); it.State != "dismissed" {
 		t.Errorf("item state %q, want dismissed", it.State)
 	}
-	if e, _ := database.GetEpic(epic.ID); e.Status != "awaiting_approval" {
+	if e, _ := d.GetEpic(epic.ID); e.Status != "awaiting_approval" {
 		t.Errorf("dismiss changed the epic to %q", e.Status)
 	}
 }

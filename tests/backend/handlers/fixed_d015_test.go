@@ -1,14 +1,16 @@
-package handlers
+package handlers_test
 
-// D-015 (REQ-03-037): a running/queued epic with no progress and no live session is a dead
-// stall; a paused epic or a planning epic is not judged by this watchdog.
+// D-015 (REQ-03-037): a running/queued epic with no progress for the set time and no live
+// session is a dead stall; a paused or a planning epic is not judged by this watchdog.
 
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 )
 
 func TestFixed_D015_DeadStallJudgement(t *testing.T) {
@@ -22,24 +24,28 @@ func TestFixed_D015_DeadStallJudgement(t *testing.T) {
 		{"planning (other sweep)", "planning", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+			d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { database.Close() })
-			epic, _ := database.CreateEpic("test", "dir", nil)
-			if err := database.UpdateEpicStatus(epic.ID, c.status); err != nil {
+			t.Cleanup(func() { d.Close() })
+			cfg := &config.Config{OpenExec: config.OpenExecConfig{EnableDeadStallWatchdog: true, DeadStallAfterSeconds: 60}}
+			exec := handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, cfg, nil)
+			epic, _ := d.CreateEpic("test", "dir", nil)
+			d.UpdateEpicStatus(epic.ID, c.status)
+			if c.paused {
+				d.SetEpicPaused(epic.ID, true)
+			}
+			fresh, _ := d.GetEpic(epic.ID)
+			if got, _ := exec.IsDeadStall(fresh); got {
+				t.Fatalf("an epic touched just now is dead-stalled")
+			}
+			// no progress for longer than the set time (60s)
+			if _, err := d.ExecForTest(`UPDATE epics SET updated_at = ? WHERE id = ?`, time.Now().Add(-10*time.Minute).UTC().Format(time.RFC3339), epic.ID); err != nil {
 				t.Fatal(err)
 			}
-			if c.paused {
-				if err := database.SetEpicPaused(epic.ID, true); err != nil {
-					t.Fatal(err)
-				}
-			}
-			epic, _ = database.GetEpic(epic.ID)
-			// stallAfter 0 and DeadStallAfterSeconds 0: any age counts as "no progress for the set time"
-			h := &ExecPipelineHandler{db: database, cfg: &config.Config{OpenExec: config.OpenExecConfig{EnableDeadStallWatchdog: true}}}
-			if got, _ := h.IsDeadStall(epic); got != c.want {
+			stale, _ := d.GetEpic(epic.ID)
+			if got, _ := exec.IsDeadStall(stale); got != c.want {
 				t.Errorf("IsDeadStall = %v, want %v", got, c.want)
 			}
 		})

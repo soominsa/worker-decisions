@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-050 (REQ-07-021): a card user-decision item pushes once when it opens; an epic approval
 // item (which has its own notice) does not.
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"claude-remote/db"
+	"claude-remote/handlers"
 )
 
 func TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice(t *testing.T) {
@@ -18,7 +19,7 @@ func TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice(t *testing.T) {
 	}
 	t.Cleanup(func() { d.Close() })
 	var tags []string
-	h := NewAttentionHandler(d, nil, nil, func(_, _, _, tag string) { tags = append(tags, tag) })
+	h := handlers.NewAttentionHandler(d, nil, nil, func(_, _, _, tag string) { tags = append(tags, tag) })
 	card, _ := d.CreateKanbanCard("ws/p", "보드 카드", "s", nil, "")
 	d.UpdateKanbanCardStatus(card.ID, "user_decision", "q", "")
 	epic, _ := d.CreateEpic("ws/p", "승인 대기", nil)

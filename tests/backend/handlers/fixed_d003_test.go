@@ -1,10 +1,14 @@
-package handlers
+package handlers_test
 
-// D-003 (REQ-01-037): chat entry paths (the shared chat start used by the HTTP Chat API and
-// the memo submit) send the one ChatTurnSystemPrompt assembly to the model.
+// D-003 (REQ-01-037): chat entry paths — the HTTP Chat API and the send queue — send the one
+// ChatTurnSystemPrompt assembly to the model.
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
@@ -15,6 +19,7 @@ import (
 	"claude-remote/claude"
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
 
@@ -32,56 +37,59 @@ func (p *fixedD003Provider) Execute(_ context.Context, _, message, _, systemProm
 }
 
 func TestFixed_D003_ChatEntriesShareSystemPrompt(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "t.db"))
+	d, err := db.New(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { database.Close() })
+	t.Cleanup(func() { d.Close() })
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "p"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	os.MkdirAll(filepath.Join(root, "p"), 0o755)
 	resolver := workspace.NewResolver([]config.Workspace{{Name: "projects", Path: root}})
 	p := &fixedD003Provider{prompts: map[string]string{}}
-	pm := claude.NewProcessManager(func(string) ai.StreamProvider { return p }, nil, database, resolver, nil)
-	path := filepath.Join(root, "p")
-
-	shared, _ := database.CreateSession("projects/p", "shared")
-	memo, _ := database.CreateSession("projects/p", "memo")
-	wantShared := ChatTurnSystemPrompt(database, nil, resolver, pm, shared, "질문A")
-	wantMemo := ChatTurnSystemPrompt(database, nil, resolver, pm, memo, "질문B")
-	if wantShared == "" {
-		t.Fatal("empty chat system prompt")
+	pm := claude.NewProcessManager(func(string) ai.StreamProvider { return p }, nil, d, resolver, nil)
+	pmgr := ai.NewProviderManager("claude")
+	chatAPI := handlers.NewChatAPIHandler(d, pm, resolver, nil, pmgr, &config.Config{})
+	queue := handlers.NewQueueHandler(d, pm, resolver, pmgr, nil)
+	post := func(h http.HandlerFunc, path string, body any) {
+		var buf bytes.Buffer
+		json.NewEncoder(&buf).Encode(body)
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest(http.MethodPost, path, &buf))
+		if rec.Code >= 300 {
+			t.Fatalf("POST %s = %d %s", path, rec.Code, rec.Body)
+		}
 	}
-
-	// one turn at a time (a turn's prompt also notes other busy sessions)
-	wait := func(sid, msg string) {
-		deadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(deadline) {
+	// one turn at a time: a turn's prompt also notes other busy sessions
+	wait := func(sid, msg string) string {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 			p.mu.Lock()
-			_, seen := p.prompts[msg]
+			got, seen := p.prompts[msg]
 			p.mu.Unlock()
 			if st := pm.GetProcessState(sid); seen && (st == nil || st.State != claude.StateRunning) {
-				return
+				return got
 			}
-			time.Sleep(10 * time.Millisecond)
 		}
 		t.Fatalf("turn %q never finished", msg)
+		return ""
 	}
-	if err := startChatTurn(database, nil, pm, resolver, shared, path, "질문A"); err != nil {
-		t.Fatal(err)
+
+	viaAPI, _ := d.CreateSession("projects/p", "api")
+	viaQueue, _ := d.CreateSession("projects/p", "queue")
+	for _, s := range []string{viaAPI.ID, viaQueue.ID} {
+		d.UpdateSessionAIProvider(s, "claude")
 	}
-	wait(shared.ID, "질문A")
-	if err := NewAnnotationsHandler(database, pm, resolver, ai.NewProviderManager("claude")).startTurnFn()(memo, path, "질문B"); err != nil {
-		t.Fatal(err)
+	wantAPI := handlers.ChatTurnSystemPrompt(d, nil, resolver, pm, viaAPI, "질문A")
+	wantQueue := handlers.ChatTurnSystemPrompt(d, nil, resolver, pm, viaQueue, "질문B")
+	if wantAPI == "" {
+		t.Fatal("empty chat system prompt")
 	}
-	wait(memo.ID, "질문B")
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.prompts["질문A"] != wantShared {
-		t.Errorf("shared chat start sent a different system prompt")
+	no := false
+	post(chatAPI.Handle, "/api/v1/chat", map[string]any{"session_id": viaAPI.ID, "message": "질문A", "sync": &no})
+	if got := wait(viaAPI.ID, "질문A"); got != wantAPI {
+		t.Errorf("HTTP Chat API sent a different system prompt")
 	}
-	if p.prompts["질문B"] != wantMemo {
-		t.Errorf("memo submit sent a different system prompt")
+	post(queue.HandleCollection, "/api/queue", map[string]any{"session_id": viaQueue.ID, "content": "질문B"})
+	if got := wait(viaQueue.ID, "질문B"); got != wantQueue {
+		t.Errorf("send queue sent a different system prompt")
 	}
 }

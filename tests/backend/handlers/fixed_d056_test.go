@@ -1,4 +1,4 @@
-package handlers
+package handlers_test
 
 // D-056 (REQ-07-172): a todo's bug turning fixed writes a dispatch event and the processor
 // sends that session one prompt; a turn end with only waiting or Sam-owned todos sends
@@ -7,15 +7,19 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
 )
@@ -25,19 +29,41 @@ var (
 	fixedD056Todo    = regexp.MustCompile(`(?m)^- (\S+) `)
 )
 
+type fixedD056Provider struct {
+	mu   sync.Mutex
+	msgs []string
+}
+
+func (p *fixedD056Provider) Execute(_ context.Context, _, message, _, _ string, onEvent func(ai.OutputEvent)) (string, error) {
+	p.mu.Lock()
+	p.msgs = append(p.msgs, message)
+	p.mu.Unlock()
+	onEvent(ai.OutputEvent{Type: "assistant_text", Content: "ok"})
+	return "", nil
+}
+
+func (p *fixedD056Provider) seen() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.msgs...)
+}
+
 func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	var started, calls []string
-	q := &QueueHandler{db: d, resolver: workspace.NewResolver([]config.Workspace{{Name: "projects", Path: t.TempDir()}}),
-		getProcessState: func(string) *claude.ProcessInfo { return nil },
-		startTurn:       func(_ *models.Session, _ string, msg string) error { started = append(started, msg); return nil }}
+	var calls []string
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "p"), 0o755)
+	resolver := workspace.NewResolver([]config.Workspace{{Name: "projects", Path: root}})
+	p := &fixedD056Provider{}
+	pm := claude.NewProcessManager(func(string) ai.StreamProvider { return p }, nil, d, resolver, nil)
+	q := handlers.NewQueueHandler(d, pm, resolver, ai.NewProviderManager("claude"), nil)
 	control, _ := d.CreateSession("projects/worker", "관제")
-	h := NewControlBoardHandler(d, &ExecPipelineHandler{db: d, cfg: &config.Config{}}, q, func() string { return control.ID }, time.UTC, nil)
-	h.SetAutoDispatch(&config.Config{OpenExec: config.OpenExecConfig{HumanWaitAutoKinds: []string{humanWaitKindSessionDispatch}}},
+	h := handlers.NewControlBoardHandler(d, handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, &config.Config{}, nil), q, func() string { return control.ID }, time.UTC, nil)
+	h.SetAutoDispatch(&config.Config{OpenExec: config.OpenExecConfig{HumanWaitAutoKinds: []string{"session_todo_dispatch"}}},
 		func(_ context.Context, _, _, prompt string) (string, error) {
 			calls = append(calls, prompt)
 			sid := fixedD056Session.FindStringSubmatch(prompt)[1]
@@ -64,8 +90,8 @@ func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 	d.CreateTodo(models.Todo{ProjectName: "projects/p", SessionID: w.ID, Title: "Sam 몫", DueDate: "2026-11-28", Source: db.TodoSourceChat, Owner: db.TodoOwnerSam})
 	h.NoteTurnEnd(w.ID)
 	h.RunAutoDispatch(context.Background())
-	if len(started) != 0 || len(calls) != 0 {
-		t.Fatalf("waiting-only turn end: started %q, generator calls %d", started, len(calls))
+	if len(p.seen()) != 0 || len(calls) != 0 {
+		t.Fatalf("waiting-only turn end: model got %q, generator calls %d", p.seen(), len(calls))
 	}
 
 	// the awaited bug is fixed: the DB trigger writes the event, the processor sends once
@@ -77,8 +103,15 @@ func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 	}
 	h.RunAutoDispatch(context.Background())
 	h.RunAutoDispatch(context.Background())
-	if len(started) != 1 || started[0] != "남은 일 이어서 진행" {
-		t.Fatalf("started %q, want one prompt", started)
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && len(p.seen()) == 0; time.Sleep(10 * time.Millisecond) {
+	}
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if st := pm.GetProcessState(s.ID); st == nil || st.State != claude.StateRunning {
+			break
+		}
+	}
+	if got := p.seen(); len(got) != 1 || !strings.Contains(got[0], "남은 일 이어서 진행") {
+		t.Fatalf("model got %q, want one dispatched prompt", got)
 	}
 	if evs, _ := d.ListSessionDispatchEvents(); len(evs) != 0 {
 		t.Errorf("event rows left: %+v", evs)

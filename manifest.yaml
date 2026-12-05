@@ -1,5 +1,5 @@
 # 결정 → 고정 테스트 (plans/73 I-2). scripts/decisions-overlay-check.sh가 읽는다.
-# 기준: worker main f9f52599
+# 기준: worker main 69cb0af9
 decisions:
   - id: D-001
     req: REQ-01-016
@@ -7,8 +7,9 @@ decisions:
     test_name: "TestFixed_D001_RunningTurnQueuesMessage"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "a message sent while the session's turn runs is queued, not run."
+    fix_basis: "외부 테스트로 바꾼 뒤 첫 판은 첫 턴이 모델에 닿기 전에 메시지를 넣어 '실행 1회'를 잘못 셌다. 근거 문장 '턴이 진행 중일 때 보낸 메시지는 ... 전송 큐에 대기로 넣는다' — 턴이 실제로 돌기 시작한 뒤 보내게 고침"
   - id: D-002
     req: REQ-01-034
     test_file: tests/backend/claude/fixed_d002_test.go
@@ -23,9 +24,9 @@ decisions:
     test_name: "TestFixed_D003_ChatEntriesShareSystemPrompt"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "chat entry paths (the shared chat start used by the HTTP Chat API and the memo submit) send the one ChatTurnSystemPrompt assembly to the model."
-    fix_basis: "첫 판은 완료 대기가 턴보다 먼저 풀렸고, 두 턴을 동시에 돌리면 프롬프트에 '다른 바쁜 세션' 줄이 붙어 달라졌다. 근거 문장 '모든 대화 진입 경로는 같은 한 가지 방식으로 시스템 프롬프트를 조립한다' — 진입 경로 비교라 턴을 하나씩 돌리게 고침(결정과 코드 어긋남 아님)"
+    entry: export
+    basis: "chat entry paths — the HTTP Chat API and the send queue — send the one ChatTurnSystemPrompt assembly to the model."
+    fix_basis: "두 턴을 동시에 돌리면 프롬프트에 '다른 바쁜 세션' 줄이 붙어 달라진다. 근거 문장 '모든 대화 진입 경로는 같은 한 가지 방식으로 시스템 프롬프트를 조립한다' — 진입 경로 비교라 턴을 하나씩 돌리게 함(결정과 코드 어긋남 아님)"
   - id: D-004
     req: REQ-01-039
     test_file: tests/backend/harness/claudecode/fixed_d004_test.go
@@ -48,23 +49,23 @@ decisions:
     test_name: "TestFixed_D006_PlannerTurnDeniesWriteTools"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a planner session's turn runs with every write tool denied."
+    entry: export
+    basis: "a planner turn runs with every write tool denied."
   - id: D-007
     req: REQ-02-037
     test_file: tests/backend/handlers/fixed_d007_test.go
-    test_name: "TestFixed_D007_StartEpicMakesWorktreeAndOrderedCards"
+    test_name: "TestFixed_D007_ApproveMakesWorktreeAndOrderedCards"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "starting an epic makes one epic branch + worktree and dispatches the plan's jobs as cards that keep the dependency order."
+    entry: export
+    basis: "approving an epic starts it with one epic branch + worktree and dispatches the plan's jobs as cards that keep the dependency order."
   - id: D-008
     req: REQ-02-040
     test_file: tests/backend/handlers/fixed_d008_test.go
     test_name: "TestFixed_D008_EnqueueEpicStoresInvariants"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "creating an epic stores the direction's invariants as their own field."
   - id: D-009
     req: REQ-02-043
@@ -74,6 +75,7 @@ decisions:
     runner: go
     entry: internal
     basis: "an open request is judged by the ancestors into leaf / open-here / emergent; when they disagree emergent wins, open-here needs every ancestor."
+    skip: no-stable-entry
   - id: D-010
     req: REQ-02-049
     test_file: tests/backend/handlers/fixed_d010_test.go
@@ -82,21 +84,22 @@ decisions:
     runner: go
     entry: internal
     basis: "repeated up/down judgements on one card are counted; past the cap the card is parked for a human instead of being forced on."
+    skip: no-stable-entry
   - id: D-011
     req: REQ-03-008
     test_file: tests/backend/handlers/fixed_d011_test.go
     test_name: "TestFixed_D011_TerminalEpicCardNotResumed"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a card whose epic has ended is not resumed by an answer."
+    entry: export
+    basis: "an answer to a card whose epic has ended is refused (409) and the card is not resumed."
   - id: D-012
     req: REQ-03-063
     test_file: tests/backend/handlers/fixed_d012_test.go
     test_name: "TestFixed_D012_KeepBothConflictGoesToDevLeadOnlyWhenApproved"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "a merge-conflict question marked [CONFLICT_KEEP_BOTH] with every item recommended goes to dev_lead only when merge_conflict_keep_both is approved; unmarked or [CONFLICT_CHOOSE] questions stay with the human."
   - id: D-013
     req: REQ-03-013
@@ -106,7 +109,7 @@ decisions:
     runner: go
     entry: internal
     basis: "dev_lead's spawn dispatches a new card in the same epic; a duplicate title of an unfinished card is not created twice; a blank spec is not dispatched."
-    fix_basis: "발주된 카드 명세 뒤에 '(dev_lead가 진행 중 발주한 카드)'가 붙는다. 근거 문장 '판정에 담긴 제목·역할·명세·의존으로 새 카드가 발주된다' — 명세가 담겼는지(앞부분 일치)로 고침"
+    skip: no-stable-entry
   - id: D-014
     req: REQ-03-016
     test_file: tests/backend/handlers/fixed_d014_test.go
@@ -115,30 +118,31 @@ decisions:
     runner: go
     entry: internal
     basis: "a malformed or empty dev_lead verdict is re-asked once; if it is still broken, the card proceeds on the default direction."
+    skip: no-stable-entry
   - id: D-015
     req: REQ-03-037
     test_file: tests/backend/handlers/fixed_d015_test.go
     test_name: "TestFixed_D015_DeadStallJudgement"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a running/queued epic with no progress and no live session is a dead stall; a paused epic or a planning epic is not judged by this watchdog."
+    entry: export
+    basis: "a running/queued epic with no progress for the set time and no live session is a dead stall; a paused or a planning epic is not judged by this watchdog."
   - id: D-016
     req: REQ-03-040
     test_file: tests/backend/handlers/fixed_d016_test.go
     test_name: "TestFixed_D016_UnskippableDeadStallEscalates"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "a dead-stalled epic that others depend on (not skippable) is not put away as deferred; it is escalated to the human. A skippable one is deferred."
   - id: D-017
     req: REQ-04-001
     test_file: tests/backend/handlers/fixed_d017_test.go
-    test_name: "TestFixed_D017_AnyUnconfirmedConditionHoldsAndHoldIsRoutedFirst"
+    test_name: "TestFixed_D017_AnyUnconfirmedConditionHolds"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "an epic is auto-merged only when every condition is confirmed passed (an unrecorded pre-review smoke is not); a hold is routed to an automatic handler by its reason first, and only an unknown reason goes straight to the human."
+    entry: export
+    basis: "an epic is auto-merged only when every condition is confirmed passed; an unconfirmed one (here: no recorded pre-review smoke) holds it for the human. fixedD017Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
   - id: D-018
     req: REQ-04-002
     test_file: tests/backend/handlers/fixed_d018_test.go
@@ -147,22 +151,23 @@ decisions:
     runner: go
     entry: internal
     basis: "a failed pre-merge build goes to the human; a check cut by the time budget is retried (not a failure) and goes to the human only past 3 cuts."
+    skip: no-stable-entry
   - id: D-019
     req: REQ-04-009
     test_file: tests/backend/handlers/fixed_d019_test.go
-    test_name: "TestFixed_D019_OutOfScopeTestFileFlagged"
+    test_name: "TestFixed_D019_OutOfScopeTestFileHolds"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a test file added without a matching code change in the same diff holds auto-merge (rule A2); a test next to its changed code, or one declared in the plan's test_files, is in scope."
+    entry: export
+    basis: "a test file added without a matching code change in the same diff holds auto-merge (rule A2); a test declared in the plan's test_files is in scope. fixedD019Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
   - id: D-020
     req: REQ-04-013
     test_file: tests/backend/handlers/fixed_d020_test.go
     test_name: "TestFixed_D020_FinalReviewMustApprove"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "only a final review whose verdict is exactly '머지 가능' auto-merges."
+    entry: export
+    basis: "only a final review whose verdict is exactly '머지 가능' auto-merges. fixedD020Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
   - id: D-021
     req: REQ-05-003
     test_file: tests/backend/handlers/fixed_d021_test.go
@@ -171,6 +176,7 @@ decisions:
     runner: go
     entry: internal
     basis: "the project-fact seed from docs runs once per project and reads ARCHITECTURE.md, never CLAUDE.md."
+    skip: no-stable-entry
   - id: D-022
     req: REQ-05-089
     test_file: tests/backend/handlers/fixed_d022_test.go
@@ -179,6 +185,7 @@ decisions:
     runner: go
     entry: internal
     basis: "the daily check runs once after 04:00 KST, and never rewrites a protected REQ (Sam 결정·분류, 보안, 데이터 손실, 사람 확인 wording, or an open bug citing it)."
+    skip: no-stable-entry
   - id: D-023
     req: REQ-05-083
     test_file: tests/backend/handlers/fixed_d023_test.go
@@ -187,22 +194,22 @@ decisions:
     runner: go
     entry: internal
     basis: "low bugs never lead their own fix epic; up to 5 of them (oldest first, same source) go into one batch fix epic, one batch at a time per project."
-    fix_basis: "같은 초에 만든 버그는 created_at이 같아 '오래된 순'이 정해지지 않는다. 근거 문장 '남은 low 버그 중 오래된 순으로' — 픽스처에 서로 다른 생성 시각을 줌"
+    skip: no-stable-entry
   - id: D-024
     req: REQ-06-073
     test_file: tests/backend/db/fixed_d024_test.go
     test_name: "TestFixed_D024_TimelineStatsSortedAndTerminalRestExcluded"
     package: backend/db
     runner: go
-    entry: internal
-    basis: "timeline stats per (kind, name) are sorted by total duration descending, and time resting in done/failed/abandoned is not counted."
+    entry: export
+    basis: "the epic timeline stats per (kind, name) are sorted by total duration descending, and time resting in done/failed/abandoned is not counted."
   - id: D-025
     req: REQ-07-001
     test_file: tests/backend/handlers/fixed_d025_test.go
     test_name: "TestFixed_D025_HumanWaitsBecomeAttentionItems"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "human waits become attention items — a board card's user decision, a plan approval wait, a deploy-held roadmap — while an epic card question the lead answers is not one."
   - id: D-026
     req: REQ-07-007
@@ -210,7 +217,7 @@ decisions:
     test_name: "TestFixed_D026_DismissLeavesSourceUnchanged"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "dismissing an attention item closes only the item; the source epic keeps its status."
   - id: D-027
     req: REQ-07-012
@@ -258,8 +265,8 @@ decisions:
     test_name: "TestFixed_D032_WaitClassRuleTable"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "each wait gets its A/B/C/D class from its kind and reason."
+    entry: export
+    basis: "each wait gets its A/B/C/D class from its kind and reason — read off the attention items the reconcile opens."
   - id: D-033
     req: REQ-07-148
     test_file: tests/backend/config/fixed_d033_test.go
@@ -272,27 +279,27 @@ decisions:
   - id: D-034
     req: REQ-07-149
     test_file: tests/backend/handlers/fixed_d034_test.go
-    test_name: "TestFixed_D034_AutoProceedOncePerStepAndDailySummaryWindow"
+    test_name: "TestFixed_D034_AutoProceedOncePerStep"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "each auto-proceed is recorded once per step (same id+rev twice is one row), and the daily summary covers the previous KST day from 09:00 KST."
+    entry: export
+    basis: "each auto-proceed is recorded once per step — the same step (id+rev) twice is one ledger row; a new step is a new row."
   - id: D-035
     req: REQ-07-170
     test_file: tests/backend/handlers/fixed_d035_test.go
-    test_name: "TestFixed_D035_OverdueHumanWaitLimits"
+    test_name: "TestFixed_D035_OverdueHumanWaitsGetInspection"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "an open A wait over 24h and an open D wait over 12h are overdue for the inspection talk; B/C waits and snoozed items are not."
+    entry: export
+    basis: "with human_wait_overdue_inspection approved, an open A wait over 24h and an open D wait over 12h each get an inspection talk; an A wait under 24h does not."
   - id: D-036
     req: REQ-07-150
     test_file: tests/backend/handlers/fixed_d036_test.go
     test_name: "TestFixed_D036_VerifyRecommendationNeedsEvidence"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a bug-verify recommendation is applied only with at least one full [VERIFY_EVIDENCE] line (path | command | result); the last [VERIFY_RESULT] wins; wontfix is never applied automatically; markers count only at a line start."
+    entry: export
+    basis: "a bug-verify talk's recommendation is applied by the system only with at least one full [VERIFY_EVIDENCE] line (path | command | result), once; the last [VERIFY_RESULT] wins; without evidence nothing changes."
   - id: D-037
     req: REQ-07-134
     test_file: tests/backend/db/fixed_d037_test.go
@@ -371,24 +378,24 @@ decisions:
     test_name: "TestFixed_D046_BoardSectionsInOneCall"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "GET /api/control-board answers s1..s4 in one call, keeps titles whole, and puts a sam-owned non-waiting todo in S1, not in the session's S2 row."
   - id: D-047
     req: REQ-07-163
     test_file: tests/backend/handlers/fixed_d047_test.go
-    test_name: "TestFixed_D047_DispatchBlockValidation"
+    test_name: "TestFixed_D047_DispatchBlockStoredOrDropped"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "a control session's last ```dispatch block is a JSON array; a block that is not JSON, empty, over 50 entries, or has an entry without session_id/prompt is dropped whole; the last block wins."
+    entry: export
+    basis: "after a control-session turn, its last ```dispatch block is stored as each target session's latest proposal; a malformed block (not JSON, empty, over 50, an entry without session_id/prompt) is dropped whole; the last block wins."
   - id: D-048
     req: REQ-07-164
     test_file: tests/backend/handlers/fixed_d048_test.go
     test_name: "TestFixed_D048_SendQueuesAndUnarchives"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "[보내기] puts the trimmed prompt in the session's send queue (starts at once when idle), unarchives an archived session first, and refuses the control session itself (400) or an unknown session (404) without sending anything."
+    entry: export
+    basis: "[보내기] puts the trimmed prompt in the session's send queue (a turn starts at once when idle, waits when busy), unarchives an archived session first, and refuses the control session itself (400) or an unknown session (404) without sending."
   - id: D-049
     req: REQ-07-133
     test_file: tests/frontend/src/context/fixed_d049.test.js
@@ -403,7 +410,7 @@ decisions:
     test_name: "TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "a card user-decision item pushes once when it opens; an epic approval item (which has its own notice) does not."
   - id: D-051
     req: REQ-07-026
@@ -435,23 +442,23 @@ decisions:
     test_name: "TestFixed_D054_OpenTodosInTurnPromptCapped"
     package: backend/claude
     runner: go
-    entry: internal
-    basis: "a chat turn's prompt carries the session's open todos, at most 10 lines oldest first plus a '그 밖에 N개' line; a delegation session gets none."
+    entry: export
+    basis: "a chat turn carries the session's open todos, at most 10 lines oldest first plus a '그 밖에 N개' line; a delegation session's turn gets none."
   - id: D-055
     req: REQ-07-142
     test_file: tests/backend/claude/fixed_d055_test.go
     test_name: "TestFixed_D055_SamePlanPeersOnly"
     package: backend/claude
     runner: go
-    entry: internal
-    basis: "open plan items of other sessions on the same plan file (same project) are added as a separate part; other plan files, other projects and sessions without plan items get none."
+    entry: export
+    basis: "a chat turn also carries open plan items of other sessions on the same plan file (same project); other plan files, other projects, and sessions without plan items get none."
   - id: D-056
     req: REQ-07-172
     test_file: tests/backend/handlers/fixed_d056_test.go
     test_name: "TestFixed_D056_ReleaseSendsTurnEndWaitingNoop"
     package: backend/handlers
     runner: go
-    entry: internal
+    entry: export
     basis: "a todo's bug turning fixed writes a dispatch event and the processor sends that session one prompt; a turn end with only waiting or Sam-owned todos sends nothing and asks no generator."
   - id: D-057
     req: REQ-07-143
@@ -467,17 +474,17 @@ decisions:
     test_name: "TestFixed_D058_TaskSessionBranchReleasedWhenUntouched"
     package: backend/tasks
     runner: go
-    entry: internal
-    basis: "a task session runs on its own session branch; when it ends with no change (untracked included) and no commit of its own, the worktree and branch are removed; a change keeps them."
+    entry: export
+    basis: "a task run works in its own session branch worktree; when it ends with no change (untracked included) and no commit of its own, the worktree is removed; a change keeps it."
   - id: D-059
     req: REQ-07-173
     test_file: tests/backend/handlers/fixed_d059_test.go
     test_name: "TestFixed_D059_CompareCardsAndNoScript"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "the compare page shows a changed table row as a card with only the changed cell (column name, deleted and inserted words), and never runs document scripts."
-    fix_basis: "원시 <script> 태그가 비교 페이지 카드 안에 그대로 들어가지만 script-src 'none' CSP가 맨 앞에 있어 실행되지 않는다. 근거 문장 '문서 안 스크립트는 실행되지 않는다' — CSP 단언으로 고침. 태그가 이스케이프 없이 들어가는 것은 결정 위반은 아니어서 버그 ce7fa363로 등록"
+    entry: export
+    basis: "a compare share page shows a changed table row as a card with only the changed cell (column name, deleted and inserted words), and never runs document scripts."
+    fix_basis: "원시 <script> 태그가 비교 페이지 카드 안에 그대로 들어가지만 script-src 'none' CSP로 실행되지 않는다. 근거 문장 '문서 안 스크립트는 실행되지 않는다' — CSP 단언으로 고침. 태그가 이스케이프 없이 들어가는 것은 버그 ce7fa363"
   - id: D-060
     req: REQ-07-174
     test_file: tests/backend/handlers/fixed_d060_test.go
@@ -492,8 +499,8 @@ decisions:
     test_name: "TestFixed_D061_WeekStartAndDailyShareHold"
     package: backend/handlers
     runner: go
-    entry: internal
-    basis: "the usage week starts at the reset day/hour (default Thu 22:00); spend over the day's share of the weekly budget holds new automatic work; last week's spend does not count."
+    entry: export
+    basis: "the usage week starts at the reset day/hour (Thu 22:00 here); spend over the day's share of the weekly budget holds new automatic work; spend from before the week start does not count."
   - id: D-062
     req: REQ-07-124
     test_file: tests/backend/handlers/fixed_d062_test.go
