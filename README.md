@@ -1,0 +1,43 @@
+# worker-decisions — 결정층 초안 (plans/73 I-2·I-3)
+
+Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. 올릴 곳은 **soominsa/worker-decisions**(비공개, judasowelu와 별개 계정)다. 이 초안은 worker main f9f52599 기준이며, worker 기계의 `data/decisions-draft/`에서 만들었다.
+
+## 구성
+
+| 경로 | 무엇 |
+|---|---|
+| `decisions/D-0NN-<제목>.md` | 결정 원문 62개. 칸: 상태(확정), 출처(REQ·날짜·Sam 기록), 동작, 범위 밖, 고정 테스트. 고치지 않고 새 결정으로 대체한다(`상태: 대체됨: D-0xx`) |
+| `tests/<worker와 같은 경로>/fixed_d0NN_test.go`, `tests/frontend/src/…/fixed_d0NN.test.js(x)` | 결정마다 고정 테스트 1개. 자기 완결이고(헬퍼는 그 파일 안), 이름은 `TestFixed_D0NN_…` / `it('D-0NN …')` |
+| `manifest.yaml` | 결정 → 테스트 파일·이름·대상 패키지·러너. `entry: internal`은 같은 패키지의 내부 함수를 부르는 테스트라 리팩터 때 깨지기 쉽다(`export`는 export된 진입점만 씀). `basis`는 고정하는 동작, `fix_basis`는 첫 실행 뒤 테스트를 고친 근거 |
+| `candidates.md` | R-a 키워드 후보(보안·데이터 손실·사람 확인). Sam이 고를 목록이며, 결정 파일로는 만들지 않았다 |
+| `conflicts.md` | 결정과 코드가 이미 어긋난 것(이번에는 0개)과 함께 볼 것 |
+
+대상 결정은 docs/spec에서 `Sam 분류 코드 버그`·`Sam 결정` 기록이 있는 REQ 63개다. 그중 REQ-07-130은 삭제됐으므로 빼서 62개다.
+
+## 확인 (worker 기계)
+
+```
+bash scripts/decisions-overlay-check.sh <이 디렉터리>      # worker 저장소에서 실행
+```
+
+이 스크립트는 main의 임시 워크트리에 `tests/`를 겹쳐 놓고, manifest에 적힌 테스트만 돌린 뒤 결과를 표로 보여 준다. 같은 경로의 파일이 이미 있으면 겹치지 않고 거부한다. 임시 워크트리는 실패해도 지운다. 3단계에서는 머지 큐 게이트가 같은 방식으로 이 저장소를 읽어 겹쳐 실행한다.
+
+## Sam이 자기 기기에서 올리는 방법
+
+1. worker 호스트의 `/home/sam/projects/worker/data/decisions-draft/worker-decisions.bundle`을 자기 기기로 복사한다.
+2. 아래를 실행한다.
+
+```
+git clone worker-decisions.bundle worker-decisions
+cd worker-decisions
+git remote set-url origin git@github.com:soominsa/worker-decisions.git   # 또는 https://github.com/soominsa/worker-decisions.git
+git push -u origin main
+```
+
+3. (선택) worker 기계에서 다시 확인한다: `git bundle verify worker-decisions.bundle`, 그리고 위의 겹쳐 실행.
+
+## 원칙 (R-e·R-f·X3)
+
+- 결정층은 worker가 **쓸 수 없는** 곳에 두고, worker는 읽기만 한다. 이 기계(호스트·컨테이너·config.yaml·DB)에는 soominsa 계정의 쓰기 자격(비밀번호·2FA·쓰기 토큰)을 두지 않는다. 이 초안 저장소에도 remote를 넣지 않았다(`git remote` 결과가 비어 있다).
+- push는 Sam이 자기 기기에서 한다. 첫 업로드를 worker가 대신하는 예외(plans/89 §6.6 — 1일짜리 쓰기 토큰을 파일로 받고, 쓴 뒤 바로 지우는 방식)는 그 절의 조건을 따로 지킬 때만 쓴다. 이 초안 작업에서는 쓰지 않았다.
+- 읽기 전용 토큰(soominsa/worker-decisions 하나, Contents read-only)과 그 토큰을 넣을 자리는 3단계에서 만든다.
