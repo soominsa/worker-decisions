@@ -51,7 +51,7 @@ func TestFixed_D061_WeekStartAndDailyShareHold(t *testing.T) {
 	if st, _ := u.Status(); st.WeekSpentUSD != 0 || st.Held {
 		t.Fatalf("last week's spend counted: %+v", st)
 	}
-	if u.Held() {
+	if u.Held("") {
 		t.Fatal("held on last week's spend")
 	}
 	spend(st.AllowanceUSD+1, time.Now())

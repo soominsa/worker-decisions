@@ -42,7 +42,7 @@ func TestFixed_D016_UnskippableDeadStallEscalates(t *testing.T) {
 				}
 			}
 			rh := handlers.NewRoadmapHandler(database, workspace.NewResolver([]config.Workspace{{Name: "test", Path: t.TempDir()}}),
-				func(string, string) (*models.Epic, error) { return nil, nil }, func(string) error { return nil }, func(string, string) {})
+				func(string, string) (*models.Epic, error) { return nil, nil }, func(string) error { return nil }, func(string, string, string) {})
 			escalated := 0
 			rh.SetDeadStallWatchdog(func(e *models.Epic) (bool, string) { return e.ID == epic.ID, "{}" },
 				func(e *models.Epic) { escalated++ })

@@ -4,6 +4,7 @@ package handlers_test
 // sessions' MCP config only, never into other kinds of sessions.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"claude-remote/config"
 	"claude-remote/db"
 	"claude-remote/handlers"
+	"claude-remote/models"
 	"claude-remote/workspace"
 )
 
@@ -45,7 +47,11 @@ func TestFixed_D062_IntegrationsChatOnly(t *testing.T) {
 	h.SetNotionTokens(fixedD062Tokens{"tok-N"})
 	h.SetSlackTokens(fixedD062Tokens{"tok-S"})
 	read := func(chat bool) string {
-		p, err := h.GetMergedMCPConfigForSession("test/a", chat)
+		var names []string // the chat-only choice is made by the caller (claude.ProcessManager); a non-chat, non-task session passes none
+		if chat {
+			names = models.ChatIntegrations
+		}
+		p, _, err := h.GetMergedMCPConfigForSession(context.Background(), "test/a", names, false)
 		if err != nil {
 			t.Fatal(err)
 		}
