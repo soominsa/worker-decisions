@@ -71,7 +71,7 @@ func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 			for _, m := range fixedD056Todo.FindAllStringSubmatch(prompt, -1) {
 				ids = append(ids, `"`+m[1]+`"`)
 			}
-			return fmt.Sprintf("```dispatch\n[{\"session_id\":%q,\"todo_ids\":[%s],\"prompt\":\"남은 일 이어서 진행\",\"reason\":\"대기 풀림\",\"class\":\"B\"}]\n```", sid, strings.Join(ids, ",")), nil
+			return fmt.Sprintf("```dispatch\n[{\"session_id\":%q,\"todo_ids\":[%s],\"prompt\":\"남은 일 이어서 진행\",\"reason\":\"대기 풀림\",\"class\":\"B\",\"actions\":[\"none\"]}]\n```", sid, strings.Join(ids, ",")), nil
 		})
 	chat := func(title string) *models.Session {
 		s, _ := d.CreateSession("projects/p", title)
