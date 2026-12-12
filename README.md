@@ -1,6 +1,6 @@
 # worker-decisions — 결정층 초안 (plans/73 I-2·I-3)
 
-Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. 올릴 곳은 **soominsa/worker-decisions**(비공개, judasowelu와 별개 계정)다. 이 초안은 worker main 69cb0af9 기준이며, worker 기계의 `data/decisions-draft/`에서 만들었다.
+Sam의 확정 결정 원문과 결정마다 하나씩 둔 고정 테스트다. 올릴 곳은 **soominsa/worker-decisions**(공개, judasowelu와 별개 계정)다. 공개라 누구나 읽을 수 있고, 쓰기는 soominsa 계정만 한다(plans/73 X1 개정 — Worker는 포크해서 쓰이므로 포크도 토큰 없이 같은 결정으로 검사한다, Sam 12-12 TK2). 이 Worker가 다른 저장소를 쓰려면 설정 `openexec.decisions_repo`를 바꾼다. 이 초안은 worker main 69cb0af9 기준이며, worker 기계의 `data/decisions-draft/`에서 만들었다.
 
 ## 구성
 
@@ -39,5 +39,5 @@ git push -u origin main
 ## 원칙 (R-e·R-f·X3)
 
 - 결정층은 worker가 **쓸 수 없는** 곳에 두고, worker는 읽기만 한다. 이 기계(호스트·컨테이너·config.yaml·DB)에는 soominsa 계정의 쓰기 자격(비밀번호·2FA·쓰기 토큰)을 두지 않는다. 이 초안 저장소에도 remote를 넣지 않았다(`git remote` 결과가 비어 있다).
-- push는 Sam이 자기 기기에서 한다. 첫 업로드를 worker가 대신하는 예외(plans/89 §6.6 — 1일짜리 쓰기 토큰을 파일로 받고, 쓴 뒤 바로 지우는 방식)는 그 절의 조건을 따로 지킬 때만 쓴다. 이 초안 작업에서는 쓰지 않았다.
-- 읽기 전용 토큰(soominsa/worker-decisions 하나, Contents read-only)과 그 토큰을 넣을 자리는 3단계에서 만든다.
+- push는 Sam이 자기 기기에서 한다. 첫 업로드를 worker가 대신하는 예외(plans/89 §6.6 — 1일짜리 쓰기 토큰을 설정 → 토큰 화면으로 받고, 쓴 뒤 바로 지우는 방식)는 그 절의 조건을 따로 지킬 때만 쓴다. 이 초안 작업에서는 쓰지 않았다.
+- 읽기에는 토큰이 필요 없다(공개 저장소). 읽기 토큰은 포크가 자기 결정층을 비공개 저장소로 둘 때만 설정 → 토큰에 넣는다.
