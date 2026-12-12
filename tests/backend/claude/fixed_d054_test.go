@@ -15,6 +15,7 @@ import (
 	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/models"
 )
 
@@ -25,7 +26,7 @@ type fixedD054Provider struct {
 
 func (p *fixedD054Provider) Execute(ctx context.Context, _, message, _, _ string, onEvent func(ai.OutputEvent)) (string, error) {
 	p.mu.Lock()
-	p.facts[message] = ai.SharedFactsFromContext(ctx)
+	p.facts[message] = ai.TurnPrefixFromContext(ctx) + "\n" + ai.SharedFactsFromContext(ctx)
 	p.mu.Unlock()
 	onEvent(ai.OutputEvent{Type: "assistant_text", Content: "ok"})
 	return "", nil
@@ -49,7 +50,7 @@ func fixedD054Turn(t *testing.T, pm *claude.ProcessManager, p *fixedD054Provider
 }
 
 func TestFixed_D054_OpenTodosInTurnPromptCapped(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "t.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

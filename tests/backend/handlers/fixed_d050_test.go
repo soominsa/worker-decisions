@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 )
 
 func TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

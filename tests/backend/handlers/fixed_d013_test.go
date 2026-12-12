@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 )
 
 func TestFixed_D013_SpawnCreatesCardOnce(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	database, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

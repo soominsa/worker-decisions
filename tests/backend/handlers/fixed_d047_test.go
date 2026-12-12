@@ -13,12 +13,13 @@ import (
 
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
 )
 
 func TestFixed_D047_DispatchBlockStoredOrDropped(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
@@ -20,7 +20,7 @@ import (
 func TestFixed_D011_TerminalEpicCardNotResumed(t *testing.T) {
 	for _, st := range []string{"done", "failed", "abandoned"} {
 		t.Run(st, func(t *testing.T) {
-			d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+			d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

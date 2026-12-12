@@ -14,7 +14,7 @@ import (
 
 	"claude-remote/activity"
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
@@ -22,7 +22,7 @@ import (
 
 func TestFixed_D007_ApproveMakesWorktreeAndOrderedCards(t *testing.T) {
 	dir := t.TempDir()
-	d, err := db.New(filepath.Join(dir, "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

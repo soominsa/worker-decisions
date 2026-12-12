@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/models"
 	"claude-remote/workspace"
 )
@@ -32,7 +32,7 @@ func TestFixed_D009_OpenRequestVerdictPriority(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
-			database, err := db.New(filepath.Join(dir, "test.db"))
+			database, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/models"
 	"claude-remote/workspace"
 )
 
 func TestFixed_D023_LowBugsOneBatchOfFive(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	database, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

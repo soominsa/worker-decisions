@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
@@ -25,7 +25,7 @@ import (
 func fixedD017Gate(t *testing.T, files map[string]string, review, delib, plan string) string {
 	t.Helper()
 	dir := t.TempDir()
-	d, err := db.New(filepath.Join(dir, "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

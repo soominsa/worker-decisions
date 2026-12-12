@@ -11,7 +11,7 @@ import (
 
 	"claude-remote/ai"
 	"claude-remote/claude"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 )
 
 type fixedD002Provider struct {
@@ -36,7 +36,7 @@ func (p *fixedD002Provider) Execute(ctx context.Context, _, _, _, _ string, onEv
 }
 
 func TestFixed_D002_SecondRunRefusedWhileOneLives(t *testing.T) {
-	database, err := db.New(filepath.Join(t.TempDir(), "t.db"))
+	database, err := dbtest.Open(t, filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
@@ -30,7 +30,7 @@ func TestFixed_D036_VerifyRecommendationNeedsEvidence(t *testing.T) {
 		{"wontfix never auto", ev + "[VERIFY_RESULT] action=wontfix" + card, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+			d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

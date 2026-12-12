@@ -19,7 +19,7 @@ import (
 	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
@@ -44,7 +44,7 @@ func (p *fixedD006Provider) Execute(ctx context.Context, _, _, _, _ string, onEv
 }
 
 func TestFixed_D006_PlannerTurnDeniesWriteTools(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

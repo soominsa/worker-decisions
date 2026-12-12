@@ -15,7 +15,7 @@ import (
 	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
@@ -28,7 +28,7 @@ func (fixedD035Provider) Execute(_ context.Context, _, _, _, _ string, onEvent f
 }
 
 func TestFixed_D035_OverdueHumanWaitsGetInspection(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

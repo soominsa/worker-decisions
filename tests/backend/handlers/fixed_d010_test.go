@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/models"
 )
 
@@ -19,7 +19,7 @@ func TestFixed_D010_PingPongCapParksForHuman(t *testing.T) {
 		parked  bool
 	}{{"under the cap", 0, false}, {"reaches the cap", execEscalationGuard - 1, true}} {
 		t.Run(c.name, func(t *testing.T) {
-			database, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+			database, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

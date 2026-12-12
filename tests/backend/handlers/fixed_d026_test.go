@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"testing"
 
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 )
 
 func TestFixed_D026_DismissLeavesSourceUnchanged(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

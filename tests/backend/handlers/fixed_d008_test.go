@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
 
 func TestFixed_D008_EnqueueEpicStoresInvariants(t *testing.T) {
 	dir := t.TempDir()
-	d, err := db.New(filepath.Join(dir, "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

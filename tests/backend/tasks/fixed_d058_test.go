@@ -17,7 +17,7 @@ import (
 	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/tasks"
 	"claude-remote/workspace"
 )
@@ -55,7 +55,7 @@ func TestFixed_D058_TaskSessionBranchReleasedWhenUntouched(t *testing.T) {
 					t.Fatalf("git %v: %v\n%s", args, err, out)
 				}
 			}
-			d, err := db.New(filepath.Join(t.TempDir(), "tasks.db"))
+			d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "tasks.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

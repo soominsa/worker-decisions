@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"claude-remote/db"
+	"claude-remote/db/dbtest"
 )
 
 func TestFixed_D024_TimelineStatsSortedAndTerminalRestExcluded(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

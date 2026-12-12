@@ -19,6 +19,7 @@ import (
 	"claude-remote/claude"
 	"claude-remote/config"
 	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
 	"claude-remote/workspace"
@@ -49,7 +50,7 @@ func (p *fixedD056Provider) seen() []string {
 }
 
 func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "test.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

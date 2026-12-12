@@ -18,7 +18,7 @@ import (
 	"claude-remote/ai"
 	"claude-remote/claude"
 	"claude-remote/config"
-	"claude-remote/db"
+	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/workspace"
 )
@@ -37,7 +37,7 @@ func (p *fixedD003Provider) Execute(_ context.Context, _, message, _, systemProm
 }
 
 func TestFixed_D003_ChatEntriesShareSystemPrompt(t *testing.T) {
-	d, err := db.New(filepath.Join(t.TempDir(), "t.db"))
+	d, err := dbtest.Open(t, filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
