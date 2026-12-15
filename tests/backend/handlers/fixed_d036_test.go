@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"claude-remote/config"
+	"claude-remote/db"
 	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 	"claude-remote/models"
@@ -38,7 +39,7 @@ func TestFixed_D036_VerifyRecommendationNeedsEvidence(t *testing.T) {
 			cfg := &config.Config{OpenExec: config.OpenExecConfig{HumanWaitAutoKinds: []string{"bug_verify_recommendation"}}}
 			h := handlers.NewExecPipelineHandler(d, nil, workspace.NewResolver([]config.Workspace{{Name: "projects", Path: t.TempDir()}}), nil, "", nil, nil, cfg, nil)
 			b, _ := d.CreateBug(models.Bug{Title: "버그", ProjectName: "projects/alpha", Source: "manual", Symptom: "s"})
-			d.UpdateBugStatus(b.ID, "unverified", "abc1234", "")
+			d.TransitionBug(b.ID, db.BugTransition{To: "unverified", FixCommit: "abc1234"})
 			sess, _ := d.CreateSession("projects/alpha", "버그 확인")
 			d.CreateMessage(sess.ID, "assistant", c.msg)
 			if err := d.SetBugVerifySession(b.ID, sess.ID, "unverified"); err != nil {

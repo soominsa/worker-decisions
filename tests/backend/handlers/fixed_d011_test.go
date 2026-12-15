@@ -31,7 +31,11 @@ func TestFixed_D011_TerminalEpicCardNotResumed(t *testing.T) {
 			sess, _ := d.CreateSession("projects/alpha", "📋 A")
 			d.SetKanbanCardSession(card.ID, sess.ID)
 			d.UpdateKanbanCardStatus(card.ID, "user_decision", "q", "")
-			d.UpdateEpicStatus(epic.ID, st)
+			if st == "done" { // a done epic carries its landing SHAs (main 12-13, plans/97 5단계)
+				d.MarkEpicDoneWithLandingSHAs(epic.ID, "", "test", "m", "b")
+			} else {
+				d.TransitionEpic(epic.ID, "", st, "test")
+			}
 
 			rec := httptest.NewRecorder()
 			k.HandleItem(rec, httptest.NewRequest(http.MethodPost, "/api/kanban/"+card.ID+"/answer", strings.NewReader(`{"message":"go"}`)))

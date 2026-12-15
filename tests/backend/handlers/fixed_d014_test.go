@@ -61,7 +61,7 @@ func TestFixed_D014_BrokenVerdictReaskedThenDefault(t *testing.T) {
 					return out, "cli", nil
 				}}
 			epic, _ := database.CreateEpic("projects/alpha", "판정", nil)
-			database.UpdateEpicStatus(epic.ID, "running")
+			database.TransitionEpic(epic.ID, "", "running", "test")
 			card, _ := database.CreateEpicCard(&models.KanbanCard{ProjectName: "projects/alpha", Title: "작업", Spec: "spec", EpicID: epic.ID})
 			database.UpdateKanbanCardStatus(card.ID, "user_decision", "어느 쪽으로 할까요?", "")
 			card, _ = database.GetKanbanCard(card.ID)

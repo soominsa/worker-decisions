@@ -76,7 +76,6 @@ func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 		})
 	chat := func(title string) *models.Session {
 		s, _ := d.CreateSession("projects/p", title)
-		d.SetSessionWorkState(s.ID, "active", time.Now())
 		d.UpdateSessionAIProvider(s.ID, "claude")
 		return s
 	}
@@ -99,7 +98,7 @@ func TestFixed_D056_ReleaseSendsTurnEndWaitingNoop(t *testing.T) {
 	s := chat("작업")
 	b := bug()
 	d.CreateTodo(models.Todo{ProjectName: "projects/p", SessionID: s.ID, Title: "버그 고쳐지면 머지", DueDate: "2026-11-28", Source: db.TodoSourceChat, WaitBugID: b.ID})
-	if err := d.UpdateBugStatus(b.ID, "fixed", "abc", "x_test.go"); err != nil {
+	if err := d.TransitionBug(b.ID, db.BugTransition{To: "fixed", FixCommit: "abc", RegressionTest: "x_test.go"}); err != nil {
 		t.Fatal(err)
 	}
 	h.RunAutoDispatch(context.Background())

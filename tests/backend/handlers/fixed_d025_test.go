@@ -25,15 +25,15 @@ func TestFixed_D025_HumanWaitsBecomeAttentionItems(t *testing.T) {
 	h.SetCardNeedsHuman(exec.CardNeedsHuman)
 
 	approval, _ := d.CreateEpic("ws/p", "승인 대기", nil)
-	d.UpdateEpicStatus(approval.ID, "awaiting_approval")
+	d.TransitionEpic(approval.ID, "", "awaiting_approval", "test")
 	running, _ := d.CreateEpic("ws/p", "도는 에픽", nil)
-	d.UpdateEpicStatus(running.ID, "running")
+	d.TransitionEpic(running.ID, "", "running", "test")
 	lead, _ := d.CreateEpicCard(&models.KanbanCard{ProjectName: "ws/p", Title: "리드 카드", Spec: "s", EpicID: running.ID})
 	d.UpdateKanbanCardStatus(lead.ID, "user_decision", "리드가 답함", "")
 	board, _ := d.CreateKanbanCard("ws/p", "보드 카드", "s", nil, "")
 	d.UpdateKanbanCardStatus(board.ID, "user_decision", "보드", "")
 	hold, _ := d.CreateRoadmap("ws/p", "배포 보류 로드맵", "")
-	d.UpdateRoadmapStatus(hold.ID, "deploy_hold")
+	d.UpdateRoadmapStatus(hold.ID, "paused") // deploy_hold was removed (plans/102 CL1); a paused roadmap is the held one left
 
 	if err := h.Reconcile(); err != nil {
 		t.Fatal(err)

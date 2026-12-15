@@ -61,7 +61,7 @@ func fixedD017Gate(t *testing.T, files map[string]string, review, delib, plan st
 	if plan != "" {
 		d.SetEpicPlan(epic.ID, plan)
 	}
-	d.UpdateEpicStatus(epic.ID, "awaiting_merge")
+	d.TransitionEpic(epic.ID, "", "awaiting_merge", "test")
 	d.SetEpicMergeNeedsHuman(epic.ID, true)
 	rec := httptest.NewRecorder()
 	h.HandleItem(rec, httptest.NewRequest(http.MethodGet, "/api/epics/"+epic.ID, nil))

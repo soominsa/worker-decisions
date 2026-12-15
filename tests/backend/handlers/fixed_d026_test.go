@@ -22,7 +22,7 @@ func TestFixed_D026_DismissLeavesSourceUnchanged(t *testing.T) {
 	t.Cleanup(func() { d.Close() })
 	h := handlers.NewAttentionHandler(d, nil, nil, nil)
 	epic, _ := d.CreateEpic("ws/p", "e", nil)
-	d.UpdateEpicStatus(epic.ID, "awaiting_approval")
+	d.TransitionEpic(epic.ID, "", "awaiting_approval", "test")
 	h.Reconcile()
 	items, _ := d.ListAttention(nil, 0)
 	if len(items) != 1 {

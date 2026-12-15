@@ -38,12 +38,8 @@ func TestFixed_D062_IntegrationsChatOnly(t *testing.T) {
 	os.MkdirAll(projects, 0o755)
 	global := filepath.Join(dir, "global-mcp-servers.json")
 	os.WriteFile(global, []byte(`{"mcpServers":{"global-server":{"command":"global-cmd"}}}`), 0o644)
-	cfg := &config.Config{Interop: config.InteropConfig{SigningKeyPath: filepath.Join(dir, "test.key")},
-		Claude: config.ClaudeConfig{MCPConfig: global}, Workspaces: []config.Workspace{{Name: "test", Path: projects}}}
-	h, err := handlers.NewInteropHandler(cfg, dir, d, workspace.NewResolver(cfg.Workspaces))
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg := &config.Config{Claude: config.ClaudeConfig{MCPConfig: global}, Workspaces: []config.Workspace{{Name: "test", Path: projects}}}
+	h := handlers.NewInteropHandler(cfg, d, workspace.NewResolver(cfg.Workspaces))
 	h.SetNotionTokens(fixedD062Tokens{"tok-N"})
 	h.SetSlackTokens(fixedD062Tokens{"tok-S"})
 	read := func(chat bool) string {

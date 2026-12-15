@@ -31,7 +31,7 @@ func TestFixed_D016_UnskippableDeadStallEscalates(t *testing.T) {
 			}
 			t.Cleanup(func() { database.Close() })
 			epic, _ := database.CreateEpic("test", "pool root", nil)
-			database.UpdateEpicStatus(epic.ID, "running")
+			database.TransitionEpic(epic.ID, "", "running", "test")
 			if err := database.SetEpicBugPool(epic.ID, true); err != nil { // bug-pool roots are watched without a roadmap step
 				t.Fatal(err)
 			}

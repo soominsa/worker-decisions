@@ -20,7 +20,7 @@ func TestFixed_D018_PreMergeBudgetCutRetriesThenEscalates(t *testing.T) {
 	h := &ExecPipelineHandler{db: database, cfg: &config.Config{}}
 	mk := func() string {
 		e, _ := database.CreateEpic("projects/p", "dir", nil)
-		database.UpdateEpicStatus(e.ID, "awaiting_merge")
+		database.TransitionEpic(e.ID, "", "awaiting_merge", "test")
 		return e.ID
 	}
 	needsHuman := func(id string) bool { e, _ := database.GetEpic(id); return e.MergeNeedsHuman }

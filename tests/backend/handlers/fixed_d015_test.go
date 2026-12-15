@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"claude-remote/config"
+	"claude-remote/db"
 	"claude-remote/db/dbtest"
 	"claude-remote/handlers"
 )
@@ -32,9 +33,9 @@ func TestFixed_D015_DeadStallJudgement(t *testing.T) {
 			cfg := &config.Config{OpenExec: config.OpenExecConfig{EnableDeadStallWatchdog: true, DeadStallAfterSeconds: 60}}
 			exec := handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, cfg, nil)
 			epic, _ := d.CreateEpic("test", "dir", nil)
-			d.UpdateEpicStatus(epic.ID, c.status)
+			d.TransitionEpic(epic.ID, "", c.status, "test")
 			if c.paused {
-				d.SetEpicPaused(epic.ID, true)
+				d.SetEpicPause(epic.ID, db.PauseManual)
 			}
 			fresh, _ := d.GetEpic(epic.ID)
 			if got, _ := exec.IsDeadStall(fresh); got {

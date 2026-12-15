@@ -29,9 +29,6 @@ func TestFixed_D046_BoardSectionsInOneCall(t *testing.T) {
 	h := handlers.NewControlBoardHandler(d, handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil, &config.Config{}, nil), nil, func() string { return control.ID }, time.UTC, nil)
 	long := "아주 긴 세션 제목 — " + strings.Repeat("관제 보드는 제목을 줄이지 않는다 ", 8)
 	s, _ := d.CreateSession("projects/p", long)
-	if err := d.SetSessionWorkState(s.ID, "active", time.Now()); err != nil {
-		t.Fatal(err)
-	}
 	mine, _ := d.CreateTodo(models.Todo{ProjectName: "projects/p", SessionID: s.ID, Title: "세션이 할 일", DueDate: "2026-11-28", Source: db.TodoSourceChat})
 	sam, _ := d.CreateTodo(models.Todo{ProjectName: "projects/p", SessionID: s.ID, Title: "Sam이 머지 확인", DueDate: "2026-11-28", Source: db.TodoSourceChat, Owner: "sam"})
 
@@ -42,7 +39,7 @@ func TestFixed_D046_BoardSectionsInOneCall(t *testing.T) {
 	}
 	var raw map[string]json.RawMessage
 	json.Unmarshal(rec.Body.Bytes(), &raw)
-	for _, k := range []string{"s1", "s2", "s3", "s4"} {
+	for _, k := range []string{"s1", "s2", "s3"} { // s4 (끝남) went with the hand-set work state (plans/102 WS1)
 		if _, ok := raw[k]; !ok {
 			t.Errorf("section %s missing", k)
 		}

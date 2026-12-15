@@ -20,8 +20,8 @@ func TestFixed_D024_TimelineStatsSortedAndTerminalRestExcluded(t *testing.T) {
 	}
 	t.Cleanup(func() { d.Close() })
 	epic, _ := d.CreateEpic("ws/p", "e", nil)
-	d.UpdateEpicStatus(epic.ID, "running")
-	d.UpdateEpicStatus(epic.ID, "done")
+	d.TransitionEpic(epic.ID, "", "running", "test")
+	d.MarkEpicDoneWithLandingSHAs(epic.ID, "", "test", "m", "b")
 	t0 := time.Now().Add(-time.Hour)
 	span := func(name string, ms int, fail bool) {
 		id, err := d.BeginPrintLLMSpan(epic.ID, name, "m", t0)

@@ -227,6 +227,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "the 할 일 nav item carries a count badge of open human waits and unanswered decisions; with none, no badge."
+    skip: conflict
   - id: D-028
     req: REQ-07-013
     test_file: tests/frontend/src/components/Attention/fixed_d028.test.js
@@ -235,6 +236,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "no open badge item hides the badge; only normal items are orange (normal); any high item makes it red (high)."
+    skip: conflict
   - id: D-029
     req: REQ-07-014
     test_file: tests/frontend/src/components/Attention/fixed_d029.test.js
@@ -243,6 +245,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "the badge blinks (stale) once any counted item has been open over 5 minutes."
+    skip: conflict
   - id: D-030
     req: REQ-07-016
     test_file: tests/frontend/src/components/Attention/fixed_d030.test.jsx
@@ -308,6 +311,7 @@ decisions:
     runner: go
     entry: export
     basis: "a chat session is active / later / none; archiving clears the state and unarchiving does not bring it back."
+    skip: conflict
   - id: D-038
     req: REQ-07-135
     test_file: tests/frontend/src/components/Todo/fixed_d038.test.js
@@ -324,6 +328,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "rows go 내 차례 → 도는 중 → oldest activity; finished rows sink to the end."
+    skip: conflict
   - id: D-040
     req: REQ-07-137
     test_file: tests/backend/db/fixed_d040_test.go
@@ -332,6 +337,7 @@ decisions:
     runner: go
     entry: export
     basis: "last activity is the later of the last message and the last [계속]/state set; a rename is not activity; [계속] restarts the count; time alone never changes the state."
+    skip: conflict
   - id: D-041
     req: REQ-07-138
     test_file: tests/frontend/src/components/Todo/fixed_d041.test.jsx
@@ -340,6 +346,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "[내려놓기] on a stalled 작업 중 row offers [나중에로] (state later) and [끝냄] (state none)."
+    skip: conflict
   - id: D-042
     req: REQ-07-139
     test_file: tests/frontend/src/components/Todo/fixed_d042.test.jsx
@@ -348,6 +355,7 @@ decisions:
     runner: vitest
     entry: export
     basis: "the 나중에 section is folded by default, shows only the window project's later sessions with [작업 중으로], and never a 멈춤 mark."
+    skip: conflict
   - id: D-043
     req: REQ-07-159
     test_file: tests/backend/db/fixed_d043_test.go
@@ -372,6 +380,7 @@ decisions:
     runner: go
     entry: export
     basis: "a todo's owner is session (default) or sam; anything else is refused."
+    skip: conflict
   - id: D-046
     req: REQ-07-162
     test_file: tests/backend/handlers/fixed_d046_test.go

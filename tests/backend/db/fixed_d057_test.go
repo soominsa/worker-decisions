@@ -20,7 +20,7 @@ func TestFixed_D057_ReadyWhenAllWaitsReleased(t *testing.T) {
 	t.Cleanup(func() { d.Close() })
 	running, _ := d.CreateEpic("projects/app", "running", nil)
 	done, _ := d.CreateEpic("projects/app", "done", nil)
-	if err := d.UpdateEpicStatus(done.ID, "done"); err != nil {
+	if err := d.MarkEpicDoneWithLandingSHAs(done.ID, "", "test", "m", "b"); err != nil {
 		t.Fatal(err)
 	}
 	mk := func(title, epic, after string) string {

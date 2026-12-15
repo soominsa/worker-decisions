@@ -42,7 +42,7 @@ func TestFixed_D012_KeepBothConflictGoesToDevLeadOnlyWhenApproved(t *testing.T) 
 			exec := handlers.NewExecPipelineHandler(d, nil, nil, nil, "", nil, nil,
 				&config.Config{OpenExec: config.OpenExecConfig{HumanWaitAutoKinds: kinds}}, nil)
 			epic, _ := d.CreateEpic("ws/p", "e", nil)
-			d.UpdateEpicStatus(epic.ID, "running")
+			d.TransitionEpic(epic.ID, "", "running", "test")
 			card, _ := d.CreateEpicCard(&models.KanbanCard{ProjectName: "ws/p", Title: "머지 충돌 해소", Spec: "s", EpicID: epic.ID})
 			d.UpdateKanbanCardStatus(card.ID, "user_decision", c.q, "")
 			// the conflict question is the card's second (not its plan-approval) question

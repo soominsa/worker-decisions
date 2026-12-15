@@ -23,7 +23,7 @@ func TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice(t *testing.T) {
 	card, _ := d.CreateKanbanCard("ws/p", "보드 카드", "s", nil, "")
 	d.UpdateKanbanCardStatus(card.ID, "user_decision", "q", "")
 	epic, _ := d.CreateEpic("ws/p", "승인 대기", nil)
-	d.UpdateEpicStatus(epic.ID, "awaiting_approval")
+	d.TransitionEpic(epic.ID, "", "awaiting_approval", "test")
 	h.Reconcile()
 	h.Reconcile() // still open: no second push
 	if len(tags) != 1 || !strings.HasPrefix(tags[0], "attention:") {

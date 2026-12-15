@@ -28,7 +28,7 @@ func TestFixed_D044_BugWaitReleasedOnFixedSide(t *testing.T) {
 				t.Fatal(err)
 			}
 			if c.status != "open" {
-				if err := d.UpdateBugStatus(b.ID, c.status, "", ""); err != nil {
+				if err := d.TransitionBug(b.ID, db.BugTransition{To: c.status}); err != nil {
 					t.Fatal(err)
 				}
 			}

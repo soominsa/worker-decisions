@@ -46,7 +46,7 @@ func TestFixed_D007_ApproveMakesWorktreeAndOrderedCards(t *testing.T) {
 		{"id": "B", "title": "Task B", "spec": "spec b", "depends_on": []string{"A"}},
 	}})
 	d.SetEpicPlan(epic.ID, string(plan))
-	d.UpdateEpicStatus(epic.ID, "awaiting_approval")
+	d.TransitionEpic(epic.ID, "", "awaiting_approval", "test")
 
 	rec := httptest.NewRecorder()
 	h.HandleItem(rec, httptest.NewRequest(http.MethodPost, "/api/epics/"+epic.ID+"/approve", nil))

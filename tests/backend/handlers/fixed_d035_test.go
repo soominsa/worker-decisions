@@ -43,7 +43,7 @@ func TestFixed_D035_OverdueHumanWaitsGetInspection(t *testing.T) {
 	mk := func(title, status string, age time.Duration) {
 		e, _ := d.CreateEpic("projects/p", title, nil)
 		d.SetEpicTitle(e.ID, title)
-		d.UpdateEpicStatus(e.ID, status)
+		d.TransitionEpic(e.ID, "", status, "test")
 		handlers.NewAttentionHandler(d, nil, nil, nil).Reconcile()
 		if _, err := d.ExecForTest(`UPDATE attention_items SET created_at = ? WHERE source_id = ?`, time.Now().Add(-age).UTC().Format(time.RFC3339Nano), e.ID); err != nil {
 			t.Fatal(err)

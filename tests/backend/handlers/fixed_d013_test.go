@@ -19,7 +19,7 @@ func TestFixed_D013_SpawnCreatesCardOnce(t *testing.T) {
 	}
 	t.Cleanup(func() { database.Close() })
 	epic, _ := database.CreateEpic("projects/alpha", "dir", nil)
-	if err := database.UpdateEpicStatus(epic.ID, "running"); err != nil {
+	if err := database.TransitionEpic(epic.ID, "", "running", "test"); err != nil {
 		t.Fatal(err)
 	}
 	h := &ExecPipelineHandler{db: database, cfg: &config.Config{}}
