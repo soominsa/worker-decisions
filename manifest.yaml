@@ -518,3 +518,75 @@ decisions:
     runner: go
     entry: export
     basis: "a project's Notion/Slack MCP servers and tokens go into its chat sessions' MCP config only, never into other kinds of sessions."
+  - id: D-063
+    req: REQ-07-012
+    test_file: tests/frontend/src/components/Sidebar/fixed_d063.test.js
+    test_name: "D-063 지도 badge counts 결정 and 막힘 rows only"
+    package: frontend/src/components/Sidebar
+    runner: vitest
+    entry: export
+    basis: "the 지도 badge counts 결정 and 막힘 rows (not Sam이 할 일), scoped to the window project; no project counts all."
+  - id: D-064
+    req: REQ-07-013
+    test_file: tests/frontend/src/components/Sidebar/fixed_d064.test.js
+    test_name: "D-064 badge level follows counted items only"
+    package: frontend/src/components/Sidebar
+    runner: vitest
+    entry: export
+    basis: "no counted item → none; normal only → normal; a counted high → high; an uncounted (snoozed) high does not colour."
+  - id: D-065
+    req: REQ-07-014
+    test_file: tests/frontend/src/components/Sidebar/fixed_d065.test.js
+    test_name: "D-065 stale after 5 minutes"
+    package: frontend/src/components/Sidebar
+    runner: vitest
+    entry: export
+    basis: "a counted item open over 5 minutes makes the badge stale; exactly 5 minutes does not."
+  - id: D-066
+    req: REQ-07-134
+    test_file: tests/backend/db/fixed_d066_test.go
+    test_name: "TestFixed_D066_WorkStateComputedFromTodos"
+    package: backend/db
+    runner: go
+    entry: export
+    basis: "work state is computed when listed: a ready todo → active, all todos waiting → waiting, none → no state, archived → none."
+  - id: D-067
+    req: REQ-07-136
+    test_file: tests/frontend/src/components/Todo/fixed_d067.test.js
+    test_name: "D-067 my turn, running, then oldest"
+    package: frontend/src/components/Todo
+    runner: vitest
+    entry: export
+    basis: "작업 중 rows go 내 차례 → 도는 중 → oldest activity."
+  - id: D-068
+    req: REQ-07-137
+    test_file: tests/frontend/src/components/Todo/fixed_d068.test.js
+    test_name: "D-068 stall mark only past 7 days"
+    package: frontend/src/components/Todo
+    runner: vitest
+    entry: export
+    basis: "'멈춤 N일' only when the last activity is over 7 days old."
+  - id: D-069
+    req: REQ-07-138
+    test_file: tests/backend/handlers/fixed_d069_test.go
+    test_name: "TestFixed_D069_NoHandSetWorkState"
+    package: backend/handlers
+    runner: go
+    entry: export
+    basis: "PUT /api/sessions/{id}/work-state is not served and the session keeps no stored state."
+  - id: D-070
+    req: REQ-07-139
+    test_file: tests/frontend/src/components/Todo/fixed_d070.test.js
+    test_name: "D-070 waiting section is scoped computed waiting rows"
+    package: frontend/src/components/Todo
+    runner: vitest
+    entry: export
+    basis: "the 대기 section lists only the window project's computed waiting sessions."
+  - id: D-071
+    req: REQ-07-161
+    test_file: tests/backend/db/fixed_d071_test.go
+    test_name: "TestFixed_D071_OwnerSessionOrSamMemoIsSam"
+    package: backend/db
+    runner: go
+    entry: export
+    basis: "a ledger todo left blank is session; a memo is always sam (blank → sam, session refused); other values refused."
