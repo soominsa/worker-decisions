@@ -1,7 +1,7 @@
 package handlers_test
 
-// D-011 (REQ-03-008): an answer to a card whose epic has ended is refused (409) and the
-// card is not resumed.
+// D-011 (REQ-03-008): an answer to a card whose epic has ended is refused and the card is
+// not resumed. Only the rule is pinned — not the status code or message (Sam 2026-12-16 DL7).
 
 import (
 	"net/http"
@@ -39,8 +39,8 @@ func TestFixed_D011_TerminalEpicCardNotResumed(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 			k.HandleItem(rec, httptest.NewRequest(http.MethodPost, "/api/kanban/"+card.ID+"/answer", strings.NewReader(`{"message":"go"}`)))
-			if rec.Code != http.StatusConflict {
-				t.Fatalf("answer = %d %s, want 409", rec.Code, rec.Body)
+			if rec.Code < http.StatusBadRequest {
+				t.Fatalf("answer = %d %s, want it refused", rec.Code, rec.Body)
 			}
 			if got, _ := d.GetKanbanCard(card.ID); got.Status != "user_decision" {
 				t.Errorf("card moved to %q, want it left in user_decision", got.Status)

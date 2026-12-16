@@ -1,8 +1,8 @@
 package tasks_test
 
-// D-058 (REQ-07-086): a task run works in its own session branch worktree; when it ends with
-// no change (untracked included) and no commit of its own, the worktree is removed; a change
-// keeps it.
+// D-058 (REQ-07-086): a task run works in its own session branch worktree, never in the project
+// checkout, and a worktree holding a change (untracked included) is kept. Removing an untouched
+// worktree is cleanup, not the rule, so it is not pinned (Sam 2026-12-16 DL7).
 
 import (
 	"context"
@@ -40,7 +40,7 @@ func (p *fixedD058Provider) Execute(_ context.Context, projectPath, _, _, _ stri
 	return "", nil
 }
 
-func TestFixed_D058_TaskSessionBranchReleasedWhenUntouched(t *testing.T) {
+func TestFixed_D058_TaskRunsInSessionWorktreeAndKeepsChanges(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		dirty bool
@@ -94,16 +94,12 @@ func TestFixed_D058_TaskSessionBranchReleasedWhenUntouched(t *testing.T) {
 			if !strings.Contains(cwd, string(filepath.Separator)+".") || filepath.Clean(cwd) == filepath.Clean(proj) {
 				t.Fatalf("task ran in %q, want a session worktree, not the project checkout", cwd)
 			}
-			var exists bool
-			for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-				_, statErr := os.Stat(cwd)
-				exists = statErr == nil
-				if exists == c.dirty {
-					break
-				}
+			if !c.dirty {
+				return
 			}
-			if exists != c.dirty {
-				t.Errorf("worktree present=%v, want %v", exists, c.dirty)
+			time.Sleep(500 * time.Millisecond) // give a wrongful cleanup time to happen
+			if _, err := os.Stat(cwd); err != nil {
+				t.Errorf("worktree with a change was removed: %v", err)
 			}
 		})
 	}

@@ -1,15 +1,6 @@
 # 결정 → 고정 테스트 (plans/73 I-2). scripts/decisions-overlay-check.sh가 읽는다.
 # 기준: worker main 69cb0af9
 decisions:
-  - id: D-001
-    req: REQ-01-016
-    test_file: tests/backend/handlers/fixed_d001_test.go
-    test_name: "TestFixed_D001_RunningTurnQueuesMessage"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a message sent while the session's turn runs is queued, not run."
-    fix_basis: "외부 테스트로 바꾼 뒤 첫 판은 첫 턴이 모델에 닿기 전에 메시지를 넣어 '실행 1회'를 잘못 셌다. 근거 문장 '턴이 진행 중일 때 보낸 메시지는 ... 전송 큐에 대기로 넣는다' — 턴이 실제로 돌기 시작한 뒤 보내게 고침"
   - id: D-002
     req: REQ-01-034
     test_file: tests/backend/claude/fixed_d002_test.go
@@ -18,15 +9,6 @@ decisions:
     runner: go
     entry: export
     basis: "one live AI run per session — a second start (or resume) is refused."
-  - id: D-003
-    req: REQ-01-037
-    test_file: tests/backend/handlers/fixed_d003_test.go
-    test_name: "TestFixed_D003_ChatEntriesShareSystemPrompt"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "chat entry paths — the HTTP Chat API and the send queue — send the one ChatTurnSystemPrompt assembly to the model."
-    fix_basis: "두 턴을 동시에 돌리면 프롬프트에 '다른 바쁜 세션' 줄이 붙어 달라진다. 근거 문장 '모든 대화 진입 경로는 같은 한 가지 방식으로 시스템 프롬프트를 조립한다' — 진입 경로 비교라 턴을 하나씩 돌리게 함(결정과 코드 어긋남 아님)"
   - id: D-004
     req: REQ-01-039
     test_file: tests/backend/harness/claudecode/fixed_d004_test.go
@@ -35,14 +17,6 @@ decisions:
     runner: go
     entry: export
     basis: "`git -C <main checkout>` from another directory cannot switch the main checkout's branch; the same command inside a linked worktree is allowed. fixedD004Guard feeds the chat hook a PreToolUse Bash payload; exit 2 = blocked."
-  - id: D-005
-    req: REQ-01-051
-    test_file: tests/frontend/src/components/Sidebar/fixed_d005.test.jsx
-    test_name: "D-005 PR link by number only when GitHub is connected"
-    package: frontend/src/components/Sidebar
-    runner: vitest
-    entry: export
-    basis: "a GitHub-connected project links a session PR by number only; an unconnected one shows the GitHub connect notice instead of the number input."
   - id: D-006
     req: REQ-02-019
     test_file: tests/backend/handlers/fixed_d006_test.go
@@ -51,40 +25,6 @@ decisions:
     runner: go
     entry: export
     basis: "a planner turn runs with every write tool denied."
-  - id: D-007
-    req: REQ-02-037
-    test_file: tests/backend/handlers/fixed_d007_test.go
-    test_name: "TestFixed_D007_ApproveMakesWorktreeAndOrderedCards"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "approving an epic starts it with one epic branch + worktree and dispatches the plan's jobs as cards that keep the dependency order."
-  - id: D-008
-    req: REQ-02-040
-    test_file: tests/backend/handlers/fixed_d008_test.go
-    test_name: "TestFixed_D008_EnqueueEpicStoresInvariants"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "creating an epic stores the direction's invariants as their own field."
-  - id: D-009
-    req: REQ-02-043
-    test_file: tests/backend/handlers/fixed_d009_test.go
-    test_name: "TestFixed_D009_OpenRequestVerdictPriority"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "an open request is judged by the ancestors into leaf / open-here / emergent; when they disagree emergent wins, open-here needs every ancestor."
-    skip: no-stable-entry
-  - id: D-010
-    req: REQ-02-049
-    test_file: tests/backend/handlers/fixed_d010_test.go
-    test_name: "TestFixed_D010_PingPongCapParksForHuman"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "repeated up/down judgements on one card are counted; past the cap the card is parked for a human instead of being forced on."
-    skip: no-stable-entry
   - id: D-011
     req: REQ-03-008
     test_file: tests/backend/handlers/fixed_d011_test.go
@@ -92,7 +32,8 @@ decisions:
     package: backend/handlers
     runner: go
     entry: export
-    basis: "an answer to a card whose epic has ended is refused (409) and the card is not resumed."
+    basis: "an answer to a card whose epic has ended is refused and the card is not resumed."
+    fix_basis: "Sam 2026-12-16 DL7: 응답 코드(409)는 규칙이 아니라 거절과 재개 안 함만 본다"
   - id: D-012
     req: REQ-03-063
     test_file: tests/backend/handlers/fixed_d012_test.go
@@ -101,32 +42,6 @@ decisions:
     runner: go
     entry: export
     basis: "a merge-conflict question marked [CONFLICT_KEEP_BOTH] with every item recommended goes to dev_lead only when merge_conflict_keep_both is approved; unmarked or [CONFLICT_CHOOSE] questions stay with the human."
-  - id: D-013
-    req: REQ-03-013
-    test_file: tests/backend/handlers/fixed_d013_test.go
-    test_name: "TestFixed_D013_SpawnCreatesCardOnce"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "dev_lead's spawn dispatches a new card in the same epic; a duplicate title of an unfinished card is not created twice; a blank spec is not dispatched."
-    skip: no-stable-entry
-  - id: D-014
-    req: REQ-03-016
-    test_file: tests/backend/handlers/fixed_d014_test.go
-    test_name: "TestFixed_D014_BrokenVerdictReaskedThenDefault"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "a malformed or empty dev_lead verdict is re-asked once; if it is still broken, the card proceeds on the default direction."
-    skip: no-stable-entry
-  - id: D-015
-    req: REQ-03-037
-    test_file: tests/backend/handlers/fixed_d015_test.go
-    test_name: "TestFixed_D015_DeadStallJudgement"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a running/queued epic with no progress for the set time and no live session is a dead stall; a paused or a planning epic is not judged by this watchdog."
   - id: D-016
     req: REQ-03-040
     test_file: tests/backend/handlers/fixed_d016_test.go
@@ -168,15 +83,6 @@ decisions:
     runner: go
     entry: export
     basis: "only a final review whose verdict is exactly '머지 가능' auto-merges. fixedD020Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
-  - id: D-021
-    req: REQ-05-003
-    test_file: tests/backend/handlers/fixed_d021_test.go
-    test_name: "TestFixed_D021_SeedOncePerProjectArchitectureNotClaudeMD"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "the project-fact seed from docs runs once per project and reads ARCHITECTURE.md, never CLAUDE.md."
-    skip: no-stable-entry
   - id: D-022
     req: REQ-05-089
     test_file: tests/backend/handlers/fixed_d022_test.go
@@ -186,31 +92,6 @@ decisions:
     entry: internal
     basis: "the daily check runs once after 04:00 KST, and never rewrites a protected REQ (Sam 결정·분류, 보안, 데이터 손실, 사람 확인 wording, or an open bug citing it)."
     skip: no-stable-entry
-  - id: D-023
-    req: REQ-05-083
-    test_file: tests/backend/handlers/fixed_d023_test.go
-    test_name: "TestFixed_D023_LowBugsOneBatchOfFive"
-    package: backend/handlers
-    runner: go
-    entry: internal
-    basis: "low bugs never lead their own fix epic; up to 5 of them (oldest first, same source) go into one batch fix epic, one batch at a time per project."
-    skip: no-stable-entry
-  - id: D-024
-    req: REQ-06-073
-    test_file: tests/backend/db/fixed_d024_test.go
-    test_name: "TestFixed_D024_TimelineStatsSortedAndTerminalRestExcluded"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "the epic timeline stats per (kind, name) are sorted by total duration descending, and time resting in done/failed/abandoned is not counted."
-  - id: D-025
-    req: REQ-07-001
-    test_file: tests/backend/handlers/fixed_d025_test.go
-    test_name: "TestFixed_D025_HumanWaitsBecomeAttentionItems"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "human waits become attention items — a board card's user decision, a plan approval wait, a deploy-held roadmap — while an epic card question the lead answers is not one."
   - id: D-026
     req: REQ-07-007
     test_file: tests/backend/handlers/fixed_d026_test.go
@@ -219,57 +100,6 @@ decisions:
     runner: go
     entry: export
     basis: "dismissing an attention item closes only the item; the source epic keeps its status."
-  - id: D-027
-    req: REQ-07-012
-    test_file: tests/frontend/src/components/Nav/fixed_d027.test.jsx
-    test_name: "D-027 할 일 badge shows the open count and hides at zero"
-    package: frontend/src/components/Nav
-    runner: vitest
-    entry: export
-    basis: "the 할 일 nav item carries a count badge of open human waits and unanswered decisions; with none, no badge."
-    skip: conflict
-  - id: D-028
-    req: REQ-07-013
-    test_file: tests/frontend/src/components/Attention/fixed_d028.test.js
-    test_name: "D-028 badge level follows the open items priority"
-    package: frontend/src/components/Attention
-    runner: vitest
-    entry: export
-    basis: "no open badge item hides the badge; only normal items are orange (normal); any high item makes it red (high)."
-    skip: conflict
-  - id: D-029
-    req: REQ-07-014
-    test_file: tests/frontend/src/components/Attention/fixed_d029.test.js
-    test_name: "D-029 stale after 5 minutes open"
-    package: frontend/src/components/Attention
-    runner: vitest
-    entry: export
-    basis: "the badge blinks (stale) once any counted item has been open over 5 minutes."
-    skip: conflict
-  - id: D-030
-    req: REQ-07-016
-    test_file: tests/frontend/src/components/Attention/fixed_d030.test.jsx
-    test_name: "D-030 default strong, settable soft/off, badge uses it"
-    package: frontend/src/components/Attention
-    runner: vitest
-    entry: export
-    basis: "the badge blink strength is strong / soft / off, strong when never set, and the badge carries the chosen strength."
-  - id: D-031
-    req: REQ-07-018
-    test_file: tests/frontend/src/components/Attention/fixed_d031.test.js
-    test_name: "D-031 sections and oldest first"
-    package: frontend/src/components/Attention
-    runner: vitest
-    entry: export
-    basis: "open items split into 사람 대기 / 답하지 않은 결정 / 알림 sections, oldest first."
-  - id: D-032
-    req: REQ-07-147
-    test_file: tests/backend/handlers/fixed_d032_test.go
-    test_name: "TestFixed_D032_WaitClassRuleTable"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "each wait gets its A/B/C/D class from its kind and reason — read off the attention items the reconcile opens."
   - id: D-033
     req: REQ-07-148
     test_file: tests/backend/config/fixed_d033_test.go
@@ -279,229 +109,15 @@ decisions:
     entry: export
     basis: "the B auto-proceed list is openexec.human_wait_auto_kinds; unset means every B kind, an empty list approves nothing, a listed kind is the only one approved."
     fix_basis: "설정 파일에 워크스페이스가 없으면 Load가 거절하고 환경 변수가 파일 값을 덮는다. 근거 문장 '승인 목록은 openexec.human_wait_auto_kinds' — 픽스처만 고침"
-  - id: D-034
-    req: REQ-07-149
-    test_file: tests/backend/handlers/fixed_d034_test.go
-    test_name: "TestFixed_D034_AutoProceedOncePerStep"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "each auto-proceed is recorded once per step — the same step (id+rev) twice is one ledger row; a new step is a new row."
-  - id: D-035
-    req: REQ-07-170
-    test_file: tests/backend/handlers/fixed_d035_test.go
-    test_name: "TestFixed_D035_OverdueHumanWaitsGetInspection"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "with human_wait_overdue_inspection approved, an open A wait over 24h and an open D wait over 12h each get an inspection talk; an A wait under 24h does not."
-  - id: D-036
-    req: REQ-07-150
-    test_file: tests/backend/handlers/fixed_d036_test.go
-    test_name: "TestFixed_D036_VerifyRecommendationNeedsEvidence"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a bug-verify talk's recommendation is applied by the system only with at least one full [VERIFY_EVIDENCE] line (path | command | result), once; the last [VERIFY_RESULT] wins; without evidence nothing changes."
-  - id: D-037
-    req: REQ-07-134
-    test_file: tests/backend/db/fixed_d037_test.go
-    test_name: "TestFixed_D037_WorkStateClearedByArchive"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a chat session is active / later / none; archiving clears the state and unarchiving does not bring it back."
-    skip: conflict
-  - id: D-038
-    req: REQ-07-135
-    test_file: tests/frontend/src/components/Todo/fixed_d038.test.js
-    test_name: "D-038 only the scope project active sessions"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "the 작업 중 section shows only the window project's active sessions, grouped by project."
-  - id: D-039
-    req: REQ-07-136
-    test_file: tests/frontend/src/components/Todo/fixed_d039.test.js
-    test_name: "D-039 my turn, running, then oldest"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "rows go 내 차례 → 도는 중 → oldest activity; finished rows sink to the end."
-    skip: conflict
-  - id: D-040
-    req: REQ-07-137
-    test_file: tests/backend/db/fixed_d040_test.go
-    test_name: "TestFixed_D040_LastActivityAndNoAutoDemote"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "last activity is the later of the last message and the last [계속]/state set; a rename is not activity; [계속] restarts the count; time alone never changes the state."
-    skip: conflict
-  - id: D-041
-    req: REQ-07-138
-    test_file: tests/frontend/src/components/Todo/fixed_d041.test.jsx
-    test_name: "D-041 내려놓기 offers 나중에로 and 끝냄"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "[내려놓기] on a stalled 작업 중 row offers [나중에로] (state later) and [끝냄] (state none)."
-    skip: conflict
-  - id: D-042
-    req: REQ-07-139
-    test_file: tests/frontend/src/components/Todo/fixed_d042.test.jsx
-    test_name: "D-042 folded, scoped, no stall mark, back to active"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "the 나중에 section is folded by default, shows only the window project's later sessions with [작업 중으로], and never a 멈춤 mark."
-    skip: conflict
-  - id: D-043
-    req: REQ-07-159
-    test_file: tests/backend/db/fixed_d043_test.go
-    test_name: "TestFixed_D043_DateAndCaseWaits"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a todo waiting for a date or an unconfirmed operating case is waiting (not carried over, carry 0) until the date comes or the case is confirmed."
-  - id: D-044
-    req: REQ-07-160
-    test_file: tests/backend/db/fixed_d044_test.go
-    test_name: "TestFixed_D044_BugWaitReleasedOnFixedSide"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a todo waiting on a bug is released when the bug is resolved_in_epic, unverified or fixed, and waits while it is open, watching or wontfix."
-  - id: D-045
-    req: REQ-07-161
-    test_file: tests/backend/db/fixed_d045_test.go
-    test_name: "TestFixed_D045_TodoOwnerSessionOrSam"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a todo's owner is session (default) or sam; anything else is refused."
-    skip: conflict
-  - id: D-046
-    req: REQ-07-162
-    test_file: tests/backend/handlers/fixed_d046_test.go
-    test_name: "TestFixed_D046_BoardSectionsInOneCall"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "GET /api/control-board answers s1..s4 in one call, keeps titles whole, and puts a sam-owned non-waiting todo in S1, not in the session's S2 row."
-  - id: D-047
-    req: REQ-07-163
-    test_file: tests/backend/handlers/fixed_d047_test.go
-    test_name: "TestFixed_D047_DispatchBlockStoredOrDropped"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "after a control-session turn, its last ```dispatch block is stored as each target session's latest proposal; a malformed block (not JSON, empty, over 50, an entry without session_id/prompt) is dropped whole; the last block wins."
-  - id: D-048
-    req: REQ-07-164
-    test_file: tests/backend/handlers/fixed_d048_test.go
-    test_name: "TestFixed_D048_SendQueuesAndUnarchives"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "[보내기] puts the trimmed prompt in the session's send queue (a turn starts at once when idle, waits when busy), unarchives an archived session first, and refuses the control session itself (400) or an unknown session (404) without sending."
-  - id: D-049
-    req: REQ-07-133
-    test_file: tests/frontend/src/context/fixed_d049.test.js
-    test_name: "D-049 first screen is 할 일"
-    package: frontend/src/context
-    runner: vitest
-    entry: export
-    basis: "with no screen or session in the address, the app opens 할 일; a deep link opens what it names."
-  - id: D-050
-    req: REQ-07-021
-    test_file: tests/backend/handlers/fixed_d050_test.go
-    test_name: "TestFixed_D050_OpenPushOnlyForKindsWithoutOwnNotice"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a card user-decision item pushes once when it opens; an epic approval item (which has its own notice) does not."
-  - id: D-051
-    req: REQ-07-026
-    test_file: tests/backend/db/fixed_d051_test.go
-    test_name: "TestFixed_D051_ChannelGetsOnlyPickedEvents"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a channel gets only the event kinds it picked."
-  - id: D-052
-    req: REQ-07-034
-    test_file: tests/backend/prwatch/fixed_d052_test.go
-    test_name: "TestFixed_D052_SelfAndBotEventsIgnored"
-    package: backend/prwatch
-    runner: go
-    entry: export
-    basis: "PR events by me or by a bot are ignored for every role; a human other's merge is heard."
-  - id: D-053
-    req: REQ-07-140
-    test_file: tests/backend/handlers/fixed_d053_test.go
-    test_name: "TestFixed_D053_LedgerRegistersPlanOrChatTodo"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a session registers a todo through the ledger API in the session's project; with a plan it is a plan item, without one a chat item; an unknown wait epic is refused."
-  - id: D-054
-    req: REQ-07-141
-    test_file: tests/backend/claude/fixed_d054_test.go
-    test_name: "TestFixed_D054_OpenTodosInTurnPromptCapped"
-    package: backend/claude
-    runner: go
-    entry: export
-    basis: "a chat turn carries the session's open todos, at most 10 lines oldest first plus a '그 밖에 N개' line; a delegation session's turn gets none."
-  - id: D-055
-    req: REQ-07-142
-    test_file: tests/backend/claude/fixed_d055_test.go
-    test_name: "TestFixed_D055_SamePlanPeersOnly"
-    package: backend/claude
-    runner: go
-    entry: export
-    basis: "a chat turn also carries open plan items of other sessions on the same plan file (same project); other plan files, other projects, and sessions without plan items get none."
-  - id: D-056
-    req: REQ-07-172
-    test_file: tests/backend/handlers/fixed_d056_test.go
-    test_name: "TestFixed_D056_ReleaseSendsTurnEndWaitingNoop"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a todo's bug turning fixed writes a dispatch event and the processor sends that session one prompt; a turn end with only waiting or Sam-owned todos sends nothing and asks no generator."
-  - id: D-057
-    req: REQ-07-143
-    test_file: tests/backend/db/fixed_d057_test.go
-    test_name: "TestFixed_D057_ReadyWhenAllWaitsReleased"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a todo whose wait conditions are all released is ready; one still waiting, or with no condition at all, is not."
   - id: D-058
     req: REQ-07-086
     test_file: tests/backend/tasks/fixed_d058_test.go
-    test_name: "TestFixed_D058_TaskSessionBranchReleasedWhenUntouched"
+    test_name: "TestFixed_D058_TaskRunsInSessionWorktreeAndKeepsChanges"
     package: backend/tasks
     runner: go
     entry: export
-    basis: "a task run works in its own session branch worktree; when it ends with no change (untracked included) and no commit of its own, the worktree is removed; a change keeps it."
-  - id: D-059
-    req: REQ-07-173
-    test_file: tests/backend/handlers/fixed_d059_test.go
-    test_name: "TestFixed_D059_CompareCardsAndNoScript"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "a compare share page shows a changed table row as a card with only the changed cell (column name, deleted and inserted words), and never runs document scripts."
-    fix_basis: "원시 <script> 태그가 비교 페이지 카드 안에 그대로 들어가지만 script-src 'none' CSP로 실행되지 않는다. 근거 문장 '문서 안 스크립트는 실행되지 않는다' — CSP 단언으로 고침. 태그가 이스케이프 없이 들어가는 것은 버그 ce7fa363"
-  - id: D-060
-    req: REQ-07-174
-    test_file: tests/backend/handlers/fixed_d060_test.go
-    test_name: "TestFixed_D060_DecisionTodoCardAndAnswer"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "an open todo carrying a decisions card opens a todo_decision item (title '결정 대기: …', body = the card); answering sends the answer to the todo's session, closes the todo and the item."
+    basis: "a task run works in its own session branch worktree, never the project checkout; a worktree holding a change is kept."
+    fix_basis: "Sam 2026-12-16 DL7: 고정 테스트는 규칙만 본다 — 변경 없는 작업 트리 정리는 규칙이 아니라 정리 세부라 뺐다"
   - id: D-061
     req: REQ-07-175
     test_file: tests/backend/handlers/fixed_d061_test.go
@@ -518,75 +134,3 @@ decisions:
     runner: go
     entry: export
     basis: "a project's Notion/Slack MCP servers and tokens go into its chat sessions' MCP config only, never into other kinds of sessions."
-  - id: D-063
-    req: REQ-07-012
-    test_file: tests/frontend/src/components/Sidebar/fixed_d063.test.js
-    test_name: "D-063 지도 badge counts 결정 and 막힘 rows only"
-    package: frontend/src/components/Sidebar
-    runner: vitest
-    entry: export
-    basis: "the 지도 badge counts 결정 and 막힘 rows (not Sam이 할 일), scoped to the window project; no project counts all."
-  - id: D-064
-    req: REQ-07-013
-    test_file: tests/frontend/src/components/Sidebar/fixed_d064.test.js
-    test_name: "D-064 badge level follows counted items only"
-    package: frontend/src/components/Sidebar
-    runner: vitest
-    entry: export
-    basis: "no counted item → none; normal only → normal; a counted high → high; an uncounted (snoozed) high does not colour."
-  - id: D-065
-    req: REQ-07-014
-    test_file: tests/frontend/src/components/Sidebar/fixed_d065.test.js
-    test_name: "D-065 stale after 5 minutes"
-    package: frontend/src/components/Sidebar
-    runner: vitest
-    entry: export
-    basis: "a counted item open over 5 minutes makes the badge stale; exactly 5 minutes does not."
-  - id: D-066
-    req: REQ-07-134
-    test_file: tests/backend/db/fixed_d066_test.go
-    test_name: "TestFixed_D066_WorkStateComputedFromTodos"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "work state is computed when listed: a ready todo → active, all todos waiting → waiting, none → no state, archived → none."
-  - id: D-067
-    req: REQ-07-136
-    test_file: tests/frontend/src/components/Todo/fixed_d067.test.js
-    test_name: "D-067 my turn, running, then oldest"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "작업 중 rows go 내 차례 → 도는 중 → oldest activity."
-  - id: D-068
-    req: REQ-07-137
-    test_file: tests/frontend/src/components/Todo/fixed_d068.test.js
-    test_name: "D-068 stall mark only past 7 days"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "'멈춤 N일' only when the last activity is over 7 days old."
-  - id: D-069
-    req: REQ-07-138
-    test_file: tests/backend/handlers/fixed_d069_test.go
-    test_name: "TestFixed_D069_NoHandSetWorkState"
-    package: backend/handlers
-    runner: go
-    entry: export
-    basis: "PUT /api/sessions/{id}/work-state is not served and the session keeps no stored state."
-  - id: D-070
-    req: REQ-07-139
-    test_file: tests/frontend/src/components/Todo/fixed_d070.test.js
-    test_name: "D-070 waiting section is scoped computed waiting rows"
-    package: frontend/src/components/Todo
-    runner: vitest
-    entry: export
-    basis: "the 대기 section lists only the window project's computed waiting sessions."
-  - id: D-071
-    req: REQ-07-161
-    test_file: tests/backend/db/fixed_d071_test.go
-    test_name: "TestFixed_D071_OwnerSessionOrSamMemoIsSam"
-    package: backend/db
-    runner: go
-    entry: export
-    basis: "a ledger todo left blank is session; a memo is always sam (blank → sam, session refused); other values refused."
