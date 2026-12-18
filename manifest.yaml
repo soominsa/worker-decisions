@@ -57,7 +57,8 @@ decisions:
     package: backend/handlers
     runner: go
     entry: export
-    basis: "an epic is auto-merged only when every condition is confirmed passed; an unconfirmed one (here: no recorded pre-review smoke) holds it for the human. fixedD017Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
+    basis: "an epic is auto-merged only when every condition is confirmed passed; an unconfirmed one (no recorded or a failed pre-review smoke) holds it for the human. fixedD017Gate sets up a repo whose epic branch adds files over main and an epic on that branch, and returns the auto-merge gate verdict (handlers.AutoMergeGateAllows)."
+    fix_basis: "Sam 2026-12-19 RV2: 상세 화면이 다시 계산하던 보류 이유(verification.gate_hold)가 아니라 게이트 판정 진입점의 머지 허용 여부만 본다 (버그 389745fa)"
   - id: D-018
     req: REQ-04-002
     test_file: tests/backend/handlers/fixed_d018_test.go
@@ -74,7 +75,8 @@ decisions:
     package: backend/handlers
     runner: go
     entry: export
-    basis: "a test file added without a matching code change in the same diff holds auto-merge (rule A2); a test declared in the plan's test_files is in scope. fixedD019Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
+    basis: "a test file added without a matching code change in the same diff holds auto-merge (rule A2); a test declared in the plan's test_files is in scope. fixedD019Gate returns the auto-merge gate verdict (handlers.AutoMergeGateAllows) for an epic branch over main."
+    fix_basis: "Sam 2026-12-19 RV2: 상세 화면이 다시 계산하던 보류 이유(verification.gate_hold)가 아니라 게이트 판정 진입점의 머지 허용 여부만 본다 (버그 389745fa)"
   - id: D-020
     req: REQ-04-013
     test_file: tests/backend/handlers/fixed_d020_test.go
@@ -82,7 +84,8 @@ decisions:
     package: backend/handlers
     runner: go
     entry: export
-    basis: "only a final review whose verdict is exactly '머지 가능' auto-merges. fixedD020Gate sets up a repo whose epic branch adds files (path → content) over main, an awaiting_merge epic held for a human on that branch, and returns the gate hold reason the epic detail API shows (verification.gate_hold)."
+    basis: "only a final review whose verdict is exactly '머지 가능' auto-merges. fixedD020Gate returns the auto-merge gate verdict (handlers.AutoMergeGateAllows) for an epic branch over main."
+    fix_basis: "Sam 2026-12-19 RV2: 상세 화면이 다시 계산하던 보류 이유(verification.gate_hold)가 아니라 게이트 판정 진입점의 머지 허용 여부만 본다 (버그 389745fa)"
   - id: D-022
     req: REQ-05-089
     test_file: tests/backend/handlers/fixed_d022_test.go

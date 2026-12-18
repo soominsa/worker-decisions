@@ -3,13 +3,9 @@ package handlers_test
 // D-020 (REQ-04-013): only a final review whose verdict is exactly "머지 가능" auto-merges.
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"claude-remote/config"
@@ -18,10 +14,10 @@ import (
 	"claude-remote/workspace"
 )
 
-// fixedD020Gate sets up a repo whose epic branch adds files (path → content) over main, an
-// awaiting_merge epic held for a human on that branch, and returns the gate hold reason the
-// epic detail API shows (verification.gate_hold).
-func fixedD020Gate(t *testing.T, files map[string]string, review, delib, plan string) string {
+// fixedD020Gate sets up a repo whose epic branch adds files (path → content) over main and an
+// epic on that branch with the given final review, deliberation (pre-review smoke record) and
+// plan, and returns the auto-merge gate verdict (true = auto-merges without a human).
+func fixedD020Gate(t *testing.T, files map[string]string, review, delib, plan string) bool {
 	t.Helper()
 	dir := t.TempDir()
 	d, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
@@ -61,28 +57,24 @@ func fixedD020Gate(t *testing.T, files map[string]string, review, delib, plan st
 		d.SetEpicPlan(epic.ID, plan)
 	}
 	d.TransitionEpic(epic.ID, "", "awaiting_merge", "test")
-	d.SetEpicMergeNeedsHuman(epic.ID, true)
-	rec := httptest.NewRecorder()
-	h.HandleItem(rec, httptest.NewRequest(http.MethodGet, "/api/epics/"+epic.ID, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET epic = %d %s", rec.Code, rec.Body)
+	epic, err = d.GetEpic(epic.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var out struct {
-		Verification struct {
-			GateHold string `json:"gate_hold"`
-		} `json:"verification"`
+	allow, err := h.AutoMergeGateAllows(epic)
+	if err != nil {
+		t.Fatalf("gate verdict: %v", err)
 	}
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	return out.Verification.GateHold
+	return allow
 }
 
 func TestFixed_D020_FinalReviewMustApprove(t *testing.T) {
 	files := map[string]string{"backend/a.go": "package backend\n\nfunc A() {}\n", "backend/a_test.go": "package backend\n"}
 	green := `{"smoke_tree_sha":"abc123","smoke_pass":true}`
-	if hold := fixedD020Gate(t, files, "머지 권고: 조건부 머지 가능", green, ""); hold != "review verdict not approve" {
-		t.Errorf("conditional verdict: hold %q, want review verdict not approve", hold)
+	if fixedD020Gate(t, files, "머지 권고: 조건부 머지 가능", green, "") {
+		t.Error("conditional review verdict auto-merges, want held for the human")
 	}
-	if hold := fixedD020Gate(t, files, "머지 권고: 머지 가능", green, ""); strings.Contains(hold, "review") {
-		t.Errorf("approved review held: %q", hold)
+	if !fixedD020Gate(t, files, "머지 권고: 머지 가능", green, "") {
+		t.Error("approved review holds the gate, want auto-merge")
 	}
 }

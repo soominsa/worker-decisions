@@ -4,13 +4,9 @@ package handlers_test
 // auto-merge (rule A2); a test declared in the plan's test_files is in scope.
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"claude-remote/config"
@@ -19,10 +15,10 @@ import (
 	"claude-remote/workspace"
 )
 
-// fixedD019Gate sets up a repo whose epic branch adds files (path → content) over main, an
-// awaiting_merge epic held for a human on that branch, and returns the gate hold reason the
-// epic detail API shows (verification.gate_hold).
-func fixedD019Gate(t *testing.T, files map[string]string, review, delib, plan string) string {
+// fixedD019Gate sets up a repo whose epic branch adds files (path → content) over main and an
+// epic on that branch with the given final review, deliberation (pre-review smoke record) and
+// plan, and returns the auto-merge gate verdict (true = auto-merges without a human).
+func fixedD019Gate(t *testing.T, files map[string]string, review, delib, plan string) bool {
 	t.Helper()
 	dir := t.TempDir()
 	d, err := dbtest.Open(t, filepath.Join(dir, "test.db"))
@@ -62,30 +58,26 @@ func fixedD019Gate(t *testing.T, files map[string]string, review, delib, plan st
 		d.SetEpicPlan(epic.ID, plan)
 	}
 	d.TransitionEpic(epic.ID, "", "awaiting_merge", "test")
-	d.SetEpicMergeNeedsHuman(epic.ID, true)
-	rec := httptest.NewRecorder()
-	h.HandleItem(rec, httptest.NewRequest(http.MethodGet, "/api/epics/"+epic.ID, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET epic = %d %s", rec.Code, rec.Body)
+	epic, err = d.GetEpic(epic.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var out struct {
-		Verification struct {
-			GateHold string `json:"gate_hold"`
-		} `json:"verification"`
+	allow, err := h.AutoMergeGateAllows(epic)
+	if err != nil {
+		t.Fatalf("gate verdict: %v", err)
 	}
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	return out.Verification.GateHold
+	return allow
 }
 
 func TestFixed_D019_OutOfScopeTestFileHolds(t *testing.T) {
 	approve := "머지 권고: 머지 가능"
 	green := `{"smoke_tree_sha":"abc123","smoke_pass":true}`
 	files := map[string]string{"backend/a.go": "package backend\n\nfunc A() {}\n", "backend/a_test.go": "package backend\n", "cli/orphan_test.go": "package cli\n"}
-	if hold := fixedD019Gate(t, files, approve, green, ""); !strings.Contains(hold, "cli/orphan_test.go (rule A2)") {
-		t.Errorf("orphan test: hold %q, want a rule A2 hold naming it", hold)
+	if fixedD019Gate(t, files, approve, green, "") {
+		t.Error("out-of-scope test file auto-merges, want held for the human")
 	}
 	plan := `{"jobs":[{"id":"T1","test_files":["cli/orphan_test.go"]}]}`
-	if hold := fixedD019Gate(t, files, approve, green, plan); strings.Contains(hold, "rule A2") {
-		t.Errorf("declared test: hold %q, want no A2 hold", hold)
+	if !fixedD019Gate(t, files, approve, green, plan) {
+		t.Error("test file declared in the plan holds the gate, want auto-merge")
 	}
 }
